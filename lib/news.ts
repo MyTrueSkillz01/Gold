@@ -5,10 +5,21 @@ export const NEWS_MIN_ITEMS = 8;
 export const NEWS_MAX_ITEMS = 10;
 export const NEWS_WINDOW_HOURS = 48;
 
-const PRIMARY_RSS_URL =
-  "https://news.google.com/rss/search?q=harga+emas+OR+gold+price+when:2d&hl=id&gl=ID&ceid=ID:id";
+const GOLD_RSS_URL =
+  "https://news.google.com/rss/search?q=(%22gold+price%22+OR+%22XAU/USD%22+OR+%22gold+futures%22+OR+%22spot+gold%22)+when:2d&hl=en-US&gl=US&ceid=US:en";
+const FED_MACRO_RSS_URL =
+  "https://news.google.com/rss/search?q=(%22Federal+Reserve%22+OR+%22The+Fed%22+OR+%22US+inflation%22+OR+%22US+CPI%22+OR+%22Treasury+yields%22+OR+%22nonfarm+payrolls%22)+(gold+OR+bullion+OR+%22US+dollar%22+OR+%22interest+rates%22)+when:2d&hl=en-US&gl=US&ceid=US:en";
 const FALLBACK_RSS_URL =
-  "https://news.google.com/rss/search?q=harga+emas+OR+gold+price&hl=id&gl=ID&ceid=ID:id";
+  "https://news.google.com/rss/search?q=(%22gold+price%22+OR+%22XAU/USD%22+OR+%22Federal+Reserve%22+gold)&hl=en-US&gl=US&ceid=US:en";
+
+const NOISE_TOPIC_REGEX =
+  /\b(gold medal|olympic|golden globe|goldfish|album|movie|nfl|nba|soccer|football)\b/i;
+const FINANCIAL_CONTEXT_REGEX =
+  /\b(price|prices|futures|spot|market|markets|ounce|oz|comex|bullion|xau|treasury|yield|yields|dollar|dxy|fed|fomc|inflation|cpi|pce|rates?)\b/i;
+const GOLD_RELEVANCE_REGEX =
+  /\b(gold|xau|bullion|precious metals?|comex)\b/i;
+const FED_MACRO_RELEVANCE_REGEX =
+  /\b(federal reserve|the fed|\bfed\b|fomc|powell|rate cut|rate hike|interest rates?|cpi|pce|inflation|nonfarm|payrolls?|treasury yields?|us dollar|dxy|us economy)\b/i;
 
 export interface NewsItem {
   title: string;
@@ -219,6 +230,21 @@ async function fetchFeedItems(url: string): Promise<NewsItem[]> {
   return results;
 }
 
+function isRelevantGoldMacroNews(item: NewsItem): boolean {
+  const combinedText = `${item.title} ${item.snippet}`;
+  if (
+    NOISE_TOPIC_REGEX.test(combinedText) &&
+    !FINANCIAL_CONTEXT_REGEX.test(combinedText)
+  ) {
+    return false;
+  }
+
+  return (
+    GOLD_RELEVANCE_REGEX.test(combinedText) ||
+    FED_MACRO_RELEVANCE_REGEX.test(combinedText)
+  );
+}
+
 function deduplicateAndSort(items: NewsItem[]): NewsItem[] {
   const seenTitles = new Set<string>();
   const seenLinks = new Set<string>();
@@ -229,6 +255,9 @@ function deduplicateAndSort(items: NewsItem[]): NewsItem[] {
   );
 
   for (const item of sorted) {
+    if (!isRelevantGoldMacroNews(item)) {
+      continue;
+    }
     const titleKey = item.title.toLowerCase();
     const linkKey = item.link;
     if (seenTitles.has(titleKey) || seenLinks.has(linkKey)) {
@@ -242,9 +271,46 @@ function deduplicateAndSort(items: NewsItem[]): NewsItem[] {
   return unique;
 }
 
+function selectBalancedItems(
+  goldItems: NewsItem[],
+  fedItems: NewsItem[],
+  allItems: NewsItem[],
+  limit: number
+): NewsItem[] {
+  const goldTop = goldItems.slice(0, 5);
+  const fedTop = fedItems.slice(0, 5);
+  const seeded = deduplicateAndSort([...goldTop, ...fedTop]);
+
+  if (seeded.length >= limit) {
+    return seeded.slice(0, limit);
+  }
+
+  return deduplicateAndSort([...seeded, ...allItems]).slice(0, limit);
+}
+
 async function fetchFreshNews(): Promise<NewsData> {
-  const primaryItems = await fetchFeedItems(PRIMARY_RSS_URL);
-  let combined = deduplicateAndSort(primaryItems);
+  const [goldRes, fedRes] = await Promise.allSettled([
+    fetchFeedItems(GOLD_RSS_URL),
+    fetchFeedItems(FED_MACRO_RSS_URL),
+  ]);
+
+  if (goldRes.status === "rejected" && fedRes.status === "rejected") {
+    throw new Error(
+      `Gagal memuat RSS berita emas & The Fed: ${
+        goldRes.reason instanceof Error
+          ? goldRes.reason.message
+          : String(goldRes.reason)
+      }`
+    );
+  }
+
+  const goldItems = deduplicateAndSort(
+    goldRes.status === "fulfilled" ? goldRes.value : []
+  );
+  const fedItems = deduplicateAndSort(
+    fedRes.status === "fulfilled" ? fedRes.value : []
+  );
+  let combined = deduplicateAndSort([...goldItems, ...fedItems]);
 
   if (combined.length < NEWS_MIN_ITEMS) {
     try {
@@ -258,18 +324,26 @@ async function fetchFreshNews(): Promise<NewsData> {
   }
 
   if (combined.length === 0) {
-    throw new Error("Tidak ada berita emas yang berhasil dimuat dari RSS feed.");
+    throw new Error(
+      "Tidak ada berita emas global atau ekonomi AS yang berhasil dimuat dari RSS feed."
+    );
   }
 
   const cutoffMs = Date.now() - NEWS_WINDOW_HOURS * 60 * 60 * 1000;
-  const recentItems = combined.filter(
+  const recentGold = goldItems.filter(
+    (item) => Date.parse(item.pubDate) >= cutoffMs
+  );
+  const recentFed = fedItems.filter(
+    (item) => Date.parse(item.pubDate) >= cutoffMs
+  );
+  const recentAll = combined.filter(
     (item) => Date.parse(item.pubDate) >= cutoffMs
   );
 
   const selected =
-    recentItems.length >= NEWS_MIN_ITEMS
-      ? recentItems.slice(0, NEWS_MAX_ITEMS)
-      : combined.slice(0, NEWS_MAX_ITEMS);
+    recentAll.length >= NEWS_MIN_ITEMS
+      ? selectBalancedItems(recentGold, recentFed, recentAll, NEWS_MAX_ITEMS)
+      : selectBalancedItems(goldItems, fedItems, combined, NEWS_MAX_ITEMS);
 
   return {
     items: selected,

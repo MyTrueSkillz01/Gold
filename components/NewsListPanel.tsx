@@ -100,7 +100,7 @@ export function NewsListPanel({
           </h2>
         </div>
         <span className="text-xs text-slate-500 dark:text-zinc-400">
-          Menampilkan {items.length} berita terkini (Google News RSS)
+          Menampilkan {items.length} berita global: Emas, The Fed &amp; Ekonomi AS
         </span>
       </div>
 
@@ -131,7 +131,7 @@ export function NewsListPanel({
       {items.length === 0 ? (
         <div className="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 py-10 text-center dark:border-zinc-800">
           <p className="text-sm text-slate-600 dark:text-zinc-400">
-            Belum ada berita emas terbaru yang tersedia.
+            Belum ada berita emas &amp; ekonomi AS terbaru yang tersedia.
           </p>
           <button
             type="button"

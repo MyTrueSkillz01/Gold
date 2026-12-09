@@ -161,7 +161,10 @@ function summarizeNewsForPrompt(news: NewsData): string {
     )
     .join("\n");
 
-  return ["BERITA EKONOMI & EMAS TERBARU:", headlines].join("\n");
+  return [
+    "BERITA PASAR EMAS GLOBAL, THE FED & EKONOMI AS TERBARU:",
+    headlines,
+  ].join("\n");
 }
 
 function buildAnalysisPrompt(
