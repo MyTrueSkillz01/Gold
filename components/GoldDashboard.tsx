@@ -269,7 +269,7 @@ export function GoldDashboard() {
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
       {/* Header */}
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/85">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+        <div className="mx-auto flex w-full max-w-[1680px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8 xl:px-10">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-sm">
               <Coins className="h-5 w-5" />
@@ -315,7 +315,7 @@ export function GoldDashboard() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-[1680px] space-y-6 px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
         {marketData?.warning && (
           <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -332,8 +332,8 @@ export function GoldDashboard() {
         />
 
         {/* Grafik 30 Hari + Panel Analisis AI */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-7">
+        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-7 xl:col-span-8">
             <GoldPriceChart
               data={marketData}
               loading={marketLoading}
@@ -341,7 +341,7 @@ export function GoldDashboard() {
               onRetry={() => triggerMarket(true)}
             />
           </div>
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-5 xl:col-span-4">
             <AiAnalysisPanel
               data={analysis}
               technicals={marketData?.technicals ?? null}
@@ -365,7 +365,7 @@ export function GoldDashboard() {
       </main>
 
       {/* Footer */}
-      <footer className="mx-auto max-w-7xl px-4 pb-8 pt-2 text-center text-xs text-slate-500 sm:px-6 lg:px-8 dark:text-zinc-500">
+      <footer className="mx-auto w-full max-w-[1680px] px-4 pb-8 pt-2 text-center text-xs text-slate-500 sm:px-6 lg:px-8 xl:px-10 dark:text-zinc-500">
         Sumber data: Yahoo Finance (GC=F &amp; IDR=X), Google News RSS, dan
         Google Gemini API. Data pasar memiliki jeda caching server hingga 30
         menit kecuali di-refresh manual.

@@ -115,7 +115,7 @@ export function MetricCards({
       )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {/* Kartu 1: Harga Emas Global */}
-        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition hover:border-amber-300/80 dark:border-zinc-800 dark:bg-zinc-900/90 dark:hover:border-amber-500/40">
+        <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition hover:border-amber-300/80 dark:border-zinc-800 dark:bg-zinc-900/90 dark:hover:border-amber-500/40">
           <div className="flex items-center justify-between gap-2">
             <div>
               <span className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-zinc-400">
@@ -163,7 +163,7 @@ export function MetricCards({
         </article>
 
         {/* Kartu 2: Estimasi Harga Emas IDR/gram */}
-        <article className="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/70 via-white to-white p-5 shadow-xs transition hover:border-amber-400/80 dark:border-amber-500/25 dark:from-amber-950/25 dark:via-zinc-900 dark:to-zinc-900 dark:hover:border-amber-500/50">
+        <article className="flex flex-col justify-between rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/70 via-white to-white p-5 shadow-xs transition hover:border-amber-400/80 dark:border-amber-500/25 dark:from-amber-950/25 dark:via-zinc-900 dark:to-zinc-900 dark:hover:border-amber-500/50">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium uppercase tracking-wider text-amber-800/80 dark:text-amber-300/80">
               Estimasi Emas (IDR / gram)
@@ -182,16 +182,18 @@ export function MetricCards({
             </span>
           </div>
 
-          <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
+          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-zinc-400">
             <span className="font-medium text-amber-800 dark:text-amber-300">
               Estimasi harga spot global dalam IDR
-            </span>{" "}
-            &bull; Rumus: (GC=F / 31,1035) &times; USD/IDR
-          </p>
+            </span>
+            <span className="whitespace-nowrap text-slate-500 dark:text-zinc-400">
+              &bull; Rumus: (GC=F / 31,1035) &times; USD/IDR
+            </span>
+          </div>
         </article>
 
         {/* Kartu 3: Kurs USD/IDR & Posisi MA7 */}
-        <article className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition hover:border-sky-300/80 dark:border-zinc-800 dark:bg-zinc-900/90 dark:hover:border-sky-500/40">
+        <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition hover:border-sky-300/80 dark:border-zinc-800 dark:bg-zinc-900/90 dark:hover:border-sky-500/40">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-zinc-400">
               Kurs USD/IDR &amp; MA7

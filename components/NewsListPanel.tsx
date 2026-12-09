@@ -143,7 +143,7 @@ export function NewsListPanel({
           </button>
         </div>
       ) : (
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
           {items.map((item) => {
             const showSnippet = shouldShowSnippet(item.title, item.snippet);
             const timeLabel =

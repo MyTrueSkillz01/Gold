@@ -62,14 +62,14 @@ export function TradingViewChart({ symbol }: TradingViewChartProps) {
   }, [isClient, symbol, isDark]);
 
   return (
-    <div className="h-[400px] w-full overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50 sm:h-[440px] dark:border-zinc-800 dark:bg-zinc-950">
+    <div className="relative flex-1 min-h-[420px] w-full overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50 sm:min-h-[480px] lg:min-h-[580px] dark:border-zinc-800 dark:bg-zinc-950">
       {isClient ? (
         <div
           ref={containerRef}
-          className="tradingview-widget-container h-full w-full"
+          className="tradingview-widget-container absolute inset-0 h-full w-full"
         />
       ) : (
-        <div className="h-full w-full animate-pulse bg-slate-100 dark:bg-zinc-900" />
+        <div className="absolute inset-0 h-full w-full animate-pulse bg-slate-100 dark:bg-zinc-900" />
       )}
     </div>
   );

@@ -152,7 +152,15 @@ function TechnicalIndicatorsGrid({
           <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
             RSI (14)
           </span>
-          <span className="font-semibold text-slate-800 dark:text-zinc-100">
+          <span
+            className={`font-semibold ${
+              technicals.rsiStatus === "Overbought"
+                ? "text-rose-600 dark:text-rose-400"
+                : technicals.rsiStatus === "Oversold"
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-slate-800 dark:text-zinc-100"
+            }`}
+          >
             {technicals.rsi14 !== null
               ? `${technicals.rsi14} (${technicals.rsiStatus})`
               : "N/A"}
@@ -182,7 +190,15 @@ function TechnicalIndicatorsGrid({
           <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
             EMA 9 / 21
           </span>
-          <span className="font-semibold text-slate-800 dark:text-zinc-100">
+          <span
+            className={`font-semibold ${
+              technicals.emaCross === "Bullish"
+                ? "text-emerald-600 dark:text-emerald-400"
+                : technicals.emaCross === "Bearish"
+                  ? "text-rose-600 dark:text-rose-400"
+                  : "text-slate-800 dark:text-zinc-100"
+            }`}
+          >
             {technicals.emaCross}{" "}
             {technicals.ema9 !== null ? `($${technicals.ema9.toFixed(0)})` : ""}
           </span>
@@ -192,14 +208,14 @@ function TechnicalIndicatorsGrid({
           <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
             Support / Resistance
           </span>
-          <span className="block truncate font-semibold text-slate-800 dark:text-zinc-100">
-            {technicals.supportLevels[0]
-              ? formatUSD(technicals.supportLevels[0])
-              : "-"}{" "}
-            /{" "}
-            {technicals.resistanceLevels[0]
-              ? formatUSD(technicals.resistanceLevels[0])
-              : "-"}
+          <span className="flex flex-wrap items-center gap-x-1.5 font-semibold">
+            <span className="text-emerald-600 dark:text-emerald-400">
+              S: {technicals.supportLevels[0] ? formatUSD(technicals.supportLevels[0]) : "-"}
+            </span>
+            <span className="text-slate-400 dark:text-zinc-500">/</span>
+            <span className="text-rose-600 dark:text-rose-400">
+              R: {technicals.resistanceLevels[0] ? formatUSD(technicals.resistanceLevels[0]) : "-"}
+            </span>
           </span>
         </div>
       </div>

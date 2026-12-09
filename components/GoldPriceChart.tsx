@@ -208,7 +208,7 @@ export function GoldPriceChart({
     const formatMetric = mode === "USD" ? formatUSD : formatIDR;
 
     return (
-      <>
+      <div className="flex flex-1 flex-col">
         {error && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/80 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
             <div className="flex items-center gap-2">
@@ -298,93 +298,95 @@ export function GoldPriceChart({
           </div>
         </div>
 
-        <div className="mt-4 h-[320px] w-full min-w-0 sm:h-[360px]">
-          {isClient ? (
-            <ResponsiveContainer
-              width="100%"
-              height="100%"
-              minWidth={0}
-              minHeight={0}
-            >
-              <ComposedChart
-                data={chartData}
-                margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+        <div className="relative mt-4 min-h-[340px] w-full min-w-0 flex-1 lg:min-h-[460px]">
+          <div className="absolute inset-0">
+            {isClient ? (
+              <ResponsiveContainer
+                width="100%"
+                height="100%"
+                minWidth={0}
+                minHeight={0}
               >
-                <defs>
-                  <linearGradient
-                    id="goldAreaGradient"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.32} />
-                    <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke="currentColor"
-                  className="text-slate-200/80 dark:text-zinc-800"
-                />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fontSize: 11, fill: "currentColor" }}
-                  className="text-slate-500 dark:text-zinc-400"
-                  tickLine={false}
-                  axisLine={false}
-                  minTickGap={24}
-                />
-                <YAxis
-                  domain={yDomain}
-                  width={mode === "USD" ? 64 : 84}
-                  tick={{ fontSize: 11, fill: "currentColor" }}
-                  className="text-slate-500 dark:text-zinc-400"
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(val: number) =>
-                    mode === "USD"
-                      ? `$${val.toLocaleString("en-US", {
-                          maximumFractionDigits: 0,
-                        })}`
-                      : `Rp${Math.round(val / 1000).toLocaleString("id-ID")}rb`
-                  }
-                />
-                <Tooltip
-                  content={<CustomChartTooltip mode={mode} />}
-                  cursor={{ stroke: "#94a3b8", strokeDasharray: "3 3" }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="price"
-                  stroke="#f59e0b"
-                  strokeWidth={2.2}
-                  fill="url(#goldAreaGradient)"
-                  activeDot={{
-                    r: 5,
-                    fill: "#f59e0b",
-                    stroke: "#ffffff",
-                    strokeWidth: 2,
-                  }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="ma7"
-                  stroke="#0ea5e9"
-                  strokeWidth={2}
-                  strokeDasharray="5 3"
-                  dot={false}
-                  connectNulls
-                  activeDot={{ r: 4, fill: "#0ea5e9" }}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="h-full w-full animate-pulse rounded-xl bg-slate-100 dark:bg-zinc-800/50" />
-          )}
+                <ComposedChart
+                  data={chartData}
+                  margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient
+                      id="goldAreaGradient"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.32} />
+                      <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke="currentColor"
+                    className="text-slate-200/80 dark:text-zinc-800"
+                  />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 11, fill: "currentColor" }}
+                    className="text-slate-500 dark:text-zinc-400"
+                    tickLine={false}
+                    axisLine={false}
+                    minTickGap={24}
+                  />
+                  <YAxis
+                    domain={yDomain}
+                    width={mode === "USD" ? 64 : 84}
+                    tick={{ fontSize: 11, fill: "currentColor" }}
+                    className="text-slate-500 dark:text-zinc-400"
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(val: number) =>
+                      mode === "USD"
+                        ? `$${val.toLocaleString("en-US", {
+                            maximumFractionDigits: 0,
+                          })}`
+                        : `Rp${Math.round(val / 1000).toLocaleString("id-ID")}rb`
+                    }
+                  />
+                  <Tooltip
+                    content={<CustomChartTooltip mode={mode} />}
+                    cursor={{ stroke: "#94a3b8", strokeDasharray: "3 3" }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="price"
+                    stroke="#f59e0b"
+                    strokeWidth={2.2}
+                    fill="url(#goldAreaGradient)"
+                    activeDot={{
+                      r: 5,
+                      fill: "#f59e0b",
+                      stroke: "#ffffff",
+                      strokeWidth: 2,
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="ma7"
+                    stroke="#0ea5e9"
+                    strokeWidth={2}
+                    strokeDasharray="5 3"
+                    dot={false}
+                    connectNulls
+                    activeDot={{ r: 4, fill: "#0ea5e9" }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full w-full animate-pulse rounded-xl bg-slate-100 dark:bg-zinc-800/50" />
+            )}
+          </div>
         </div>
-      </>
+      </div>
     );
   }
 
