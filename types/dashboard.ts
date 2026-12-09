@@ -1,3 +1,28 @@
+export interface TechnicalIndicators {
+  ma7: number | null;
+  ma20: number | null;
+  ema9: number | null;
+  ema21: number | null;
+  emaCross: "Bullish" | "Bearish" | "Netral";
+  rsi14: number | null;
+  rsiStatus: "Overbought" | "Oversold" | "Netral";
+  macd: {
+    line: number;
+    signal: number;
+    histogram: number;
+    trend: "Bullish" | "Bearish" | "Netral";
+  } | null;
+  bollinger: {
+    upper: number;
+    middle: number;
+    lower: number;
+  } | null;
+  atr14: number | null;
+  supportLevels: number[];
+  resistanceLevels: number[];
+  candlestickPattern: string;
+}
+
 export interface MarketHistoryPoint {
   date: string;
   priceUSD: number;
@@ -15,6 +40,7 @@ export interface MarketData {
   usdToIdr: number;
   estimatedIdrPerGram: number;
   latestMa7USD: number | null;
+  technicals?: TechnicalIndicators;
   history: MarketHistoryPoint[];
   updatedAt: string;
   cached: boolean;
@@ -36,9 +62,26 @@ export type Confidence = "Tinggi" | "Sedang" | "Rendah";
 
 export interface GoldAnalysis {
   sentiment: Sentiment;
+  bullish_percent: number;
+  sentiment_percent: number;
   confidence: Confidence;
   summary: string;
   key_drivers: string[];
+  short_term_outlook: string;
+  disclaimer: string;
+}
+
+export interface ChartVisionAnalysis {
+  sentiment: Sentiment;
+  bullish_percent: number;
+  sentiment_percent: number;
+  confidence: Confidence;
+  timeframe_detected: string;
+  market_structure: string;
+  detected_patterns: string[];
+  support_zones: string[];
+  resistance_zones: string[];
+  summary: string;
   short_term_outlook: string;
   disclaimer: string;
 }

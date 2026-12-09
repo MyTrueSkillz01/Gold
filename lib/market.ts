@@ -1,10 +1,15 @@
 import YahooFinance from "yahoo-finance2";
+import {
+  computeTechnicalIndicators,
+  type OhlcBar,
+  type TechnicalIndicators,
+} from "@/lib/technicals";
 
 export const TROY_OUNCE_TO_GRAM = 31.1035;
 export const CACHE_TTL_MS = 30 * 60 * 1000; // 30 menit
 export const HISTORY_DAYS = 30;
 export const MA_WINDOW = 7;
-export const LOOKBACK_CALENDAR_DAYS = 65;
+export const LOOKBACK_CALENDAR_DAYS = 120;
 
 export interface MarketHistoryPoint {
   date: string;
@@ -23,6 +28,7 @@ export interface MarketData {
   usdToIdr: number;
   estimatedIdrPerGram: number;
   latestMa7USD: number | null;
+  technicals: TechnicalIndicators;
   history: MarketHistoryPoint[];
   updatedAt: string;
   cached: boolean;
@@ -31,10 +37,7 @@ export interface MarketData {
   source: "yahoo-finance2";
 }
 
-interface DailyBar {
-  date: string;
-  close: number;
-}
+type DailyBar = OhlcBar;
 
 interface MarketCacheEntry {
   data: MarketData;
@@ -66,9 +69,15 @@ function formatDateKey(date: Date): string {
  * Normalizes Yahoo chart quotes into sorted, deduplicated daily close bars.
  */
 function extractDailyBars(
-  quotes: Array<{ date: Date; close: number | null }>
+  quotes: Array<{
+    date: Date;
+    open: number | null;
+    high: number | null;
+    low: number | null;
+    close: number | null;
+  }>
 ): DailyBar[] {
-  const byDate = new Map<string, number>();
+  const byDate = new Map<string, DailyBar>();
 
   for (const item of quotes) {
     if (!(item.date instanceof Date) || Number.isNaN(item.date.getTime())) {
@@ -77,12 +86,22 @@ function extractDailyBars(
     if (!isPositiveFinite(item.close)) {
       continue;
     }
-    byDate.set(formatDateKey(item.date), item.close);
+    const close = item.close;
+    const open = isPositiveFinite(item.open) ? item.open : close;
+    const high = isPositiveFinite(item.high)
+      ? Math.max(item.high, open, close)
+      : Math.max(open, close);
+    const low = isPositiveFinite(item.low)
+      ? Math.min(item.low, open, close)
+      : Math.min(open, close);
+
+    const dateKey = formatDateKey(item.date);
+    byDate.set(dateKey, { date: dateKey, open, high, low, close });
   }
 
-  return Array.from(byDate.entries())
-    .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
-    .map(([date, close]) => ({ date, close }));
+  return Array.from(byDate.values()).sort((a, b) =>
+    a.date.localeCompare(b.date)
+  );
 }
 
 /**
@@ -281,6 +300,7 @@ async function fetchFreshMarketData(): Promise<MarketData> {
   const history = buildHistorySeries(goldBars, idrBars, usdToIdr);
   const latestMa7USD =
     history.length > 0 ? history[history.length - 1].ma7 : null;
+  const technicals = computeTechnicalIndicators(goldBars, currentPriceUSD);
 
   return {
     currentPriceUSD,
@@ -290,6 +310,7 @@ async function fetchFreshMarketData(): Promise<MarketData> {
     usdToIdr,
     estimatedIdrPerGram,
     latestMa7USD,
+    technicals,
     history,
     updatedAt: new Date().toISOString(),
     cached: false,

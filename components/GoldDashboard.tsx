@@ -344,6 +344,7 @@ export function GoldDashboard() {
           <div className="lg:col-span-5">
             <AiAnalysisPanel
               data={analysis}
+              technicals={marketData?.technicals ?? null}
               meta={analysisMeta}
               loading={analysisLoading}
               error={analysisError}
