@@ -1,51 +1,10 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
-
-const THEME_EVENT = "gold-tracker-theme-change";
-
-function subscribeTheme(callback: () => void): () => void {
-  window.addEventListener(THEME_EVENT, callback);
-  window.addEventListener("storage", callback);
-  return () => {
-    window.removeEventListener(THEME_EVENT, callback);
-    window.removeEventListener("storage", callback);
-  };
-}
-
-function getThemeSnapshot(): boolean {
-  return document.documentElement.classList.contains("dark");
-}
-
-function getServerSnapshot(): boolean {
-  return false;
-}
-
-const emptySubscribe = () => () => {};
+import { useThemeState } from "@/lib/theme";
 
 export function ThemeToggle() {
-  const isClient = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false
-  );
-  const isDark = useSyncExternalStore(
-    subscribeTheme,
-    getThemeSnapshot,
-    getServerSnapshot
-  );
-
-  function toggleTheme() {
-    const nextDark = !document.documentElement.classList.contains("dark");
-    document.documentElement.classList.toggle("dark", nextDark);
-    try {
-      localStorage.setItem("theme", nextDark ? "dark" : "light");
-    } catch {
-      // Ignore storage access errors in restricted contexts.
-    }
-    window.dispatchEvent(new Event(THEME_EVENT));
-  }
+  const { isClient, isDark, toggleTheme } = useThemeState();
 
   if (!isClient) {
     return (
