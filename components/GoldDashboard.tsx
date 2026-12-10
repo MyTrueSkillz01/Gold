@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Clock, Coins, RefreshCw } from "lucide-react";
 import type {
+  AnalysisTimeframe,
   ApiMeta,
   CacheStatus,
   GoldAnalysis,
@@ -14,6 +15,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { MetricCards } from "@/components/MetricCards";
 import { GoldPriceChart } from "@/components/GoldPriceChart";
 import { AiAnalysisPanel } from "@/components/AiAnalysisPanel";
+import { IndicatorGuidePanel } from "@/components/IndicatorGuidePanel";
 import { NewsListPanel } from "@/components/NewsListPanel";
 
 const EMPTY_META: ApiMeta = {
@@ -82,10 +84,14 @@ async function requestNews(
 }
 
 async function requestAnalysis(
-  force: boolean
+  force: boolean,
+  timeframe: AnalysisTimeframe
 ): Promise<{ data: GoldAnalysis; meta: ApiMeta }> {
-  const url = force ? "/api/analyze?force=true" : "/api/analyze";
-  const response = await fetch(url, { cache: "no-store" });
+  const params = new URLSearchParams({ timeframe });
+  if (force) params.set("force", "true");
+  const response = await fetch(`/api/analyze?${params.toString()}`, {
+    cache: "no-store",
+  });
   if (!response.ok) {
     throw new Error(await extractErrorMessage(response));
   }
@@ -112,6 +118,8 @@ export function GoldDashboard() {
   const [newsLoading, setNewsLoading] = useState<boolean>(true);
   const [newsError, setNewsError] = useState<string | null>(null);
 
+  const [analysisTimeframe, setAnalysisTimeframe] =
+    useState<AnalysisTimeframe>("5m");
   const [analysis, setAnalysis] = useState<GoldAnalysis | null>(null);
   const [analysisMeta, setAnalysisMeta] = useState<ApiMeta>(EMPTY_META);
   const [analysisLoading, setAnalysisLoading] = useState<boolean>(true);
@@ -157,25 +165,34 @@ export function GoldDashboard() {
       });
   }, []);
 
-  const triggerAnalysis = useCallback((force = true) => {
-    setAnalysisLoading(true);
-    setAnalysisError(null);
-    requestAnalysis(force)
-      .then(({ data, meta }) => {
-        setAnalysis(data);
-        setAnalysisMeta(meta);
-      })
-      .catch((error: unknown) => {
-        setAnalysisError(
-          error instanceof Error
-            ? error.message
-            : "Terjadi kesalahan saat membuat analisis AI."
-        );
-      })
-      .finally(() => {
-        setAnalysisLoading(false);
-      });
-  }, []);
+  const triggerAnalysis = useCallback(
+    (force = true, tf: AnalysisTimeframe = analysisTimeframe) => {
+      setAnalysisLoading(true);
+      setAnalysisError(null);
+      requestAnalysis(force, tf)
+        .then(({ data, meta }) => {
+          setAnalysis(data);
+          setAnalysisMeta(meta);
+        })
+        .catch((error: unknown) => {
+          setAnalysisError(
+            error instanceof Error
+              ? error.message
+              : "Terjadi kesalahan saat membuat analisis AI."
+          );
+        })
+        .finally(() => {
+          setAnalysisLoading(false);
+        });
+    },
+    [analysisTimeframe]
+  );
+
+  function handleTimeframeChange(nextTf: AnalysisTimeframe) {
+    if (nextTf === analysisTimeframe) return;
+    setAnalysisTimeframe(nextTf);
+    triggerAnalysis(false, nextTf);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -226,7 +243,7 @@ export function GoldDashboard() {
         }
       });
 
-    requestAnalysis(false)
+    requestAnalysis(false, "5m")
       .then(({ data, meta }) => {
         if (!cancelled) {
           setAnalysis(data);
@@ -259,7 +276,7 @@ export function GoldDashboard() {
   function handleRefreshAll() {
     triggerMarket(true);
     triggerNews(true);
-    triggerAnalysis(true);
+    triggerAnalysis(true, analysisTimeframe);
   }
 
   const lastUpdated =
@@ -279,7 +296,8 @@ export function GoldDashboard() {
                 Gold Tracker &amp; AI Analyzer
               </h1>
               <p className="text-xs text-slate-500 dark:text-zinc-400">
-                Pantauan XAU/USD, estimasi IDR/gram, berita, &amp; sentimen AI
+                Pantauan XAU/USD, Swing M5, estimasi IDR/gram, berita, &amp;
+                sentimen AI
               </p>
             </div>
           </div>
@@ -331,7 +349,7 @@ export function GoldDashboard() {
           onRetry={() => triggerMarket(true)}
         />
 
-        {/* Grafik 30 Hari + Panel Analisis AI */}
+        {/* Grafik Live / 30 Hari + Panel Analisis AI */}
         <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
           <div className="lg:col-span-7 xl:col-span-8">
             <GoldPriceChart
@@ -345,13 +363,20 @@ export function GoldDashboard() {
             <AiAnalysisPanel
               data={analysis}
               technicals={marketData?.technicals ?? null}
+              intradayM5={marketData?.intradayM5 ?? null}
+              dxy={marketData?.dxy ?? null}
+              timeframe={analysisTimeframe}
+              onTimeframeChange={handleTimeframeChange}
               meta={analysisMeta}
               loading={analysisLoading}
               error={analysisError}
-              onRetry={() => triggerAnalysis(true)}
+              onRetry={() => triggerAnalysis(true, analysisTimeframe)}
             />
           </div>
         </div>
+
+        {/* Panduan & Penjelasan Indikator */}
+        <IndicatorGuidePanel />
 
         {/* Daftar Berita Terbaru */}
         <NewsListPanel
@@ -366,9 +391,9 @@ export function GoldDashboard() {
 
       {/* Footer */}
       <footer className="mx-auto w-full max-w-[1680px] px-4 pb-8 pt-2 text-center text-xs text-slate-500 sm:px-6 lg:px-8 xl:px-10 dark:text-zinc-500">
-        Sumber data: Yahoo Finance (GC=F &amp; IDR=X), Google News RSS, dan
-        Google Gemini API. Data pasar memiliki jeda caching server hingga 30
-        menit kecuali di-refresh manual.
+        Sumber data: Yahoo Finance (GC=F, IDR=X, DXY), TradingView, Google News
+        RSS, dan Google Gemini API. Indikator teknikal &amp; analisis AI
+        merupakan alat bantu riset, bukan saran finansial.
       </footer>
     </div>
   );

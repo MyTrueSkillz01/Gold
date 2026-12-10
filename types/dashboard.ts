@@ -1,11 +1,18 @@
+export type AnalysisTimeframe = "5m" | "1d";
+
 export interface TechnicalIndicators {
   ma7: number | null;
   ma20: number | null;
   ema9: number | null;
   ema21: number | null;
+  ema50: number | null;
   emaCross: "Bullish" | "Bearish" | "Netral";
   rsi14: number | null;
   rsiStatus: "Overbought" | "Oversold" | "Netral";
+  adx14: number | null;
+  adxStatus: "Sideways" | "Mulai Trending" | "Tren Kuat";
+  vwap: number | null;
+  vwapBias: "Di atas VWAP" | "Di bawah VWAP" | "Dekat VWAP" | null;
   macd: {
     line: number;
     signal: number;
@@ -18,9 +25,24 @@ export interface TechnicalIndicators {
     lower: number;
   } | null;
   atr14: number | null;
+  suggestedSlDistanceUSD: number | null;
   supportLevels: number[];
   resistanceLevels: number[];
   candlestickPattern: string;
+}
+
+export interface IntradayM5Data {
+  timeframe: "5m";
+  barCount: number;
+  lastCandleTime: string | null;
+  sessionHigh: number | null;
+  sessionLow: number | null;
+  technicals: TechnicalIndicators;
+}
+
+export interface DxyQuote {
+  price: number;
+  changePercent: number;
 }
 
 export interface MarketHistoryPoint {
@@ -41,6 +63,8 @@ export interface MarketData {
   estimatedIdrPerGram: number;
   latestMa7USD: number | null;
   technicals?: TechnicalIndicators;
+  intradayM5?: IntradayM5Data | null;
+  dxy?: DxyQuote | null;
   history: MarketHistoryPoint[];
   updatedAt: string;
   cached: boolean;

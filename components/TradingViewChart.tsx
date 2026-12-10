@@ -36,7 +36,7 @@ export function TradingViewChart({ symbol }: TradingViewChartProps) {
       script.innerHTML = JSON.stringify({
         autosize: true,
         symbol,
-        interval: "15",
+        interval: "5",
         timezone: "Asia/Jakarta",
         theme: isDark ? "dark" : "light",
         style: "1",
@@ -47,7 +47,7 @@ export function TradingViewChart({ symbol }: TradingViewChartProps) {
         hide_legend: false,
         save_image: false,
         support_host: "https://www.tradingview.com",
-        studies: ["STD;SMA"],
+        studies: ["STD;VWAP", "STD;EMA", "STD;RSI"],
       });
 
       container.appendChild(widgetHost);

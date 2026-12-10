@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Camera,
+  HelpCircle,
   ImagePlus,
   Info,
   MinusCircle,
@@ -16,20 +17,27 @@ import {
   TrendingUp,
 } from "lucide-react";
 import type {
+  AnalysisTimeframe,
   ApiMeta,
   ChartVisionAnalysis,
   Confidence,
+  DxyQuote,
   GoldAnalysis,
+  IntradayM5Data,
   Sentiment,
   TechnicalIndicators,
 } from "@/types/dashboard";
-import { formatUSD } from "@/lib/format";
+import { formatSignedPercent, formatUSD } from "@/lib/format";
 
 type PanelTab = "AUTO" | "VISION";
 
 interface AiAnalysisPanelProps {
   data: GoldAnalysis | null;
   technicals: TechnicalIndicators | null;
+  intradayM5: IntradayM5Data | null;
+  dxy: DxyQuote | null;
+  timeframe: AnalysisTimeframe;
+  onTimeframeChange: (tf: AnalysisTimeframe) => void;
   meta: ApiMeta;
   loading: boolean;
   error: string | null;
@@ -131,90 +139,275 @@ function SentimentBadgeAndMeter({
   );
 }
 
+function getRsiHint(rsiStatus: TechnicalIndicators["rsiStatus"]): string {
+  if (rsiStatus === "Overbought") return "Jenuh beli, rawan koreksi";
+  if (rsiStatus === "Oversold") return "Jenuh jual, potensi pantulan";
+  return "Ruang gerak masih seimbang";
+}
+
+function getAdxHint(adxStatus: TechnicalIndicators["adxStatus"]): string {
+  if (adxStatus === "Tren Kuat") return "Tren kuat, ikuti pullback";
+  if (adxStatus === "Mulai Trending") return "Arah mulai terbentuk";
+  return "Sideways, rawan false signal";
+}
+
 function TechnicalIndicatorsGrid({
   technicals,
+  intradayM5,
+  dxy,
+  timeframe,
+  onJumpToGuide,
 }: {
-  technicals: TechnicalIndicators;
+  technicals: TechnicalIndicators | null;
+  intradayM5: IntradayM5Data | null;
+  dxy: DxyQuote | null;
+  timeframe: AnalysisTimeframe;
+  onJumpToGuide: () => void;
 }) {
+  const activeTech =
+    timeframe === "5m" && intradayM5
+      ? intradayM5.technicals
+      : technicals;
+
+  if (!activeTech) {
+    return null;
+  }
+
+  const isM5Mode = timeframe === "5m" && intradayM5 !== null;
+
   return (
     <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-          Indikator Teknikal Chart (OHLC)
-        </h3>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+            {isM5Mode ? "Indikator Swing M5" : "Indikator Harian (1D)"}
+          </h3>
+          <button
+            type="button"
+            onClick={onJumpToGuide}
+            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 transition hover:border-amber-400 hover:text-amber-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:text-amber-300"
+          >
+            <HelpCircle className="h-3 w-3" />
+            Penjelasan
+          </button>
+        </div>
+
         <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
-          {technicals.candlestickPattern}
+          {activeTech.candlestickPattern}
         </span>
       </div>
 
       <div className="grid grid-cols-2 gap-2 text-xs">
+        {/* Chip 1: VWAP (M5) atau MA7/EMA50 (1D) */}
+        {isM5Mode ? (
+          <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
+            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+              VWAP Intraday
+            </span>
+            <span
+              className={`font-semibold ${
+                activeTech.vwapBias === "Di atas VWAP"
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : activeTech.vwapBias === "Di bawah VWAP"
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-slate-800 dark:text-zinc-100"
+              }`}
+            >
+              {activeTech.vwap !== null ? formatUSD(activeTech.vwap) : "N/A"}
+            </span>
+            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+              {activeTech.vwapBias ?? "Menunggu data sesi"}
+            </span>
+          </div>
+        ) : (
+          <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
+            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+              MA7 / EMA50
+            </span>
+            <span className="font-semibold text-slate-800 dark:text-zinc-100">
+              {activeTech.ma7 !== null ? formatUSD(activeTech.ma7) : "N/A"}
+            </span>
+            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+              EMA50: {activeTech.ema50 !== null ? formatUSD(activeTech.ema50) : "N/A"}
+            </span>
+          </div>
+        )}
+
+        {/* Chip 2: EMA 9 / 21 / 50 */}
+        <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
+          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+            EMA 9 / 21 {activeTech.ema50 !== null ? "/ 50" : ""}
+          </span>
+          <span
+            className={`font-semibold ${
+              activeTech.emaCross === "Bullish"
+                ? "text-emerald-600 dark:text-emerald-400"
+                : activeTech.emaCross === "Bearish"
+                  ? "text-rose-600 dark:text-rose-400"
+                  : "text-slate-800 dark:text-zinc-100"
+            }`}
+          >
+            {activeTech.emaCross}{" "}
+            {activeTech.ema9 !== null ? `($${activeTech.ema9.toFixed(0)})` : ""}
+          </span>
+          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+            {activeTech.ema50 !== null
+              ? `EMA50: ${formatUSD(activeTech.ema50)}`
+              : "Filter tren dinamis"}
+          </span>
+        </div>
+
+        {/* Chip 3: RSI (14) */}
         <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
           <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
             RSI (14)
           </span>
           <span
             className={`font-semibold ${
-              technicals.rsiStatus === "Overbought"
+              activeTech.rsiStatus === "Overbought"
                 ? "text-rose-600 dark:text-rose-400"
-                : technicals.rsiStatus === "Oversold"
+                : activeTech.rsiStatus === "Oversold"
                   ? "text-emerald-600 dark:text-emerald-400"
                   : "text-slate-800 dark:text-zinc-100"
             }`}
           >
-            {technicals.rsi14 !== null
-              ? `${technicals.rsi14} (${technicals.rsiStatus})`
+            {activeTech.rsi14 !== null
+              ? `${activeTech.rsi14} (${activeTech.rsiStatus})`
               : "N/A"}
+          </span>
+          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+            {getRsiHint(activeTech.rsiStatus)}
           </span>
         </div>
 
+        {/* Chip 4: ADX (14) */}
         <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
           <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
-            MACD (12,26,9)
+            ADX (14) Kekuatan Tren
           </span>
           <span
             className={`font-semibold ${
-              technicals.macd?.trend === "Bullish"
+              activeTech.adxStatus === "Tren Kuat"
                 ? "text-emerald-600 dark:text-emerald-400"
-                : technicals.macd?.trend === "Bearish"
-                  ? "text-rose-600 dark:text-rose-400"
-                  : "text-slate-800 dark:text-zinc-100"
+                : activeTech.adxStatus === "Mulai Trending"
+                  ? "text-amber-600 dark:text-amber-300"
+                  : "text-slate-700 dark:text-zinc-300"
             }`}
           >
-            {technicals.macd
-              ? `${technicals.macd.trend} (${technicals.macd.histogram >= 0 ? "+" : ""}${technicals.macd.histogram})`
+            {activeTech.adx14 !== null
+              ? `${activeTech.adx14} (${activeTech.adxStatus})`
               : "N/A"}
           </span>
-        </div>
-
-        <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
           <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
-            EMA 9 / 21
-          </span>
-          <span
-            className={`font-semibold ${
-              technicals.emaCross === "Bullish"
-                ? "text-emerald-600 dark:text-emerald-400"
-                : technicals.emaCross === "Bearish"
-                  ? "text-rose-600 dark:text-rose-400"
-                  : "text-slate-800 dark:text-zinc-100"
-            }`}
-          >
-            {technicals.emaCross}{" "}
-            {technicals.ema9 !== null ? `($${technicals.ema9.toFixed(0)})` : ""}
+            {getAdxHint(activeTech.adxStatus)}
           </span>
         </div>
 
+        {/* Chip 5: ATR (14) & Est. SL */}
         <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
           <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
-            Support / Resistance
+            ATR (14) Volatilitas
           </span>
-          <span className="flex flex-wrap items-center gap-x-1.5 font-semibold">
-            <span className="text-emerald-600 dark:text-emerald-400">
-              S: {technicals.supportLevels[0] ? formatUSD(technicals.supportLevels[0]) : "-"}
+          <span className="font-semibold text-slate-800 dark:text-zinc-100">
+            {activeTech.atr14 !== null ? `$${activeTech.atr14.toFixed(2)}` : "N/A"}
+          </span>
+          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+            {activeTech.suggestedSlDistanceUSD !== null
+              ? `Est. SL 1,5×: ±$${activeTech.suggestedSlDistanceUSD.toFixed(2)}`
+              : "Mengukur rentang gerak"}
+          </span>
+        </div>
+
+        {/* Chip 6: DXY atau MACD */}
+        {dxy ? (
+          <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
+            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+              US Dollar Index (DXY)
             </span>
-            <span className="text-slate-400 dark:text-zinc-500">/</span>
+            <span
+              className={`font-semibold ${
+                dxy.changePercent < 0
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : dxy.changePercent > 0
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-slate-800 dark:text-zinc-100"
+              }`}
+            >
+              {dxy.price.toFixed(2)} ({formatSignedPercent(dxy.changePercent)})
+            </span>
+            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+              {dxy.changePercent < 0
+                ? "Dolar melemah (dukung emas)"
+                : dxy.changePercent > 0
+                  ? "Dolar menguat (tekan emas)"
+                  : "Dolar cenderung datar"}
+            </span>
+          </div>
+        ) : (
+          <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
+            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+              MACD (12,26,9)
+            </span>
+            <span
+              className={`font-semibold ${
+                activeTech.macd?.trend === "Bullish"
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : activeTech.macd?.trend === "Bearish"
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-slate-800 dark:text-zinc-100"
+              }`}
+            >
+              {activeTech.macd
+                ? `${activeTech.macd.trend} (${activeTech.macd.histogram >= 0 ? "+" : ""}${activeTech.macd.histogram})`
+                : "N/A"}
+            </span>
+            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+              Momentum histogram
+            </span>
+          </div>
+        )}
+
+        {/* Chip 7: Support / Resistance */}
+        <div className="col-span-2 rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <span className="text-[10px] text-slate-500 dark:text-zinc-400">
+              Support / Resistance {isM5Mode ? "M5" : "1D"}
+            </span>
+            {activeTech.macd && (
+              <span
+                className={`text-[10px] font-medium ${
+                  activeTech.macd.trend === "Bullish"
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : activeTech.macd.trend === "Bearish"
+                      ? "text-rose-600 dark:text-rose-400"
+                      : "text-slate-500 dark:text-zinc-400"
+                }`}
+              >
+                MACD: {activeTech.macd.trend} (
+                {activeTech.macd.histogram >= 0 ? "+" : ""}
+                {activeTech.macd.histogram})
+              </span>
+            )}
+          </div>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 font-semibold">
+            <span className="text-emerald-600 dark:text-emerald-400">
+              S:{" "}
+              {activeTech.supportLevels[0]
+                ? formatUSD(activeTech.supportLevels[0])
+                : "-"}
+              {activeTech.supportLevels[1]
+                ? ` / ${formatUSD(activeTech.supportLevels[1])}`
+                : ""}
+            </span>
+            <span className="text-slate-400 dark:text-zinc-500">|</span>
             <span className="text-rose-600 dark:text-rose-400">
-              R: {technicals.resistanceLevels[0] ? formatUSD(technicals.resistanceLevels[0]) : "-"}
+              R:{" "}
+              {activeTech.resistanceLevels[0]
+                ? formatUSD(activeTech.resistanceLevels[0])
+                : "-"}
+              {activeTech.resistanceLevels[1]
+                ? ` / ${formatUSD(activeTech.resistanceLevels[1])}`
+                : ""}
             </span>
           </span>
         </div>
@@ -232,8 +425,10 @@ function AnalysisSkeleton() {
       </div>
       <div className="h-12 w-full animate-pulse rounded-xl bg-slate-100 dark:bg-zinc-800/70" />
       <div className="grid grid-cols-2 gap-2">
-        <div className="h-12 animate-pulse rounded-lg bg-slate-100 dark:bg-zinc-800/60" />
-        <div className="h-12 animate-pulse rounded-lg bg-slate-100 dark:bg-zinc-800/60" />
+        <div className="h-14 animate-pulse rounded-lg bg-slate-100 dark:bg-zinc-800/60" />
+        <div className="h-14 animate-pulse rounded-lg bg-slate-100 dark:bg-zinc-800/60" />
+        <div className="h-14 animate-pulse rounded-lg bg-slate-100 dark:bg-zinc-800/60" />
+        <div className="h-14 animate-pulse rounded-lg bg-slate-100 dark:bg-zinc-800/60" />
       </div>
       <div className="space-y-2">
         <div className="h-4 w-full animate-pulse rounded bg-slate-200 dark:bg-zinc-800" />
@@ -257,7 +452,6 @@ async function prepareImageFile(file: File): Promise<PreparedImage> {
     reader.readAsDataURL(file);
   });
 
-  // Resize/compress if larger than 1.8 MB to stay well below serverless body limits.
   if (file.size <= 1.8 * 1024 * 1024) {
     const commaIdx = rawDataUrl.indexOf(",");
     return {
@@ -305,6 +499,10 @@ async function prepareImageFile(file: File): Promise<PreparedImage> {
 export function AiAnalysisPanel({
   data,
   technicals,
+  intradayM5,
+  dxy,
+  timeframe,
+  onTimeframeChange,
   meta,
   loading,
   error,
@@ -360,6 +558,13 @@ export function AiAnalysisPanel({
     };
   }, [activeTab]);
 
+  function handleJumpToGuide() {
+    const el = document.getElementById("panduan-indikator");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
   async function handleAnalyzeScreenshot() {
     if (!selectedImage) return;
     setVisionLoading(true);
@@ -399,28 +604,75 @@ export function AiAnalysisPanel({
   }
 
   function renderAutoTab() {
+    const timeframeSwitch = (
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="group"
+          aria-label="Pilih timeframe analisis"
+          className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-[11px] font-medium dark:border-zinc-800 dark:bg-zinc-950"
+        >
+          <button
+            type="button"
+            onClick={() => onTimeframeChange("5m")}
+            className={`rounded-md px-2.5 py-1 transition ${
+              timeframe === "5m"
+                ? "bg-white text-slate-900 shadow-xs dark:bg-zinc-800 dark:text-amber-300"
+                : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+            }`}
+          >
+            M5 Swing
+          </button>
+          <button
+            type="button"
+            onClick={() => onTimeframeChange("1d")}
+            className={`rounded-md px-2.5 py-1 transition ${
+              timeframe === "1d"
+                ? "bg-white text-slate-900 shadow-xs dark:bg-zinc-800 dark:text-amber-300"
+                : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
+            }`}
+          >
+            1D Harian
+          </button>
+        </div>
+
+        <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+          {timeframe === "5m"
+            ? "Fokus: Intraday 5 menit"
+            : "Fokus: Tren 1–7 hari"}
+        </span>
+      </div>
+    );
+
     if (loading && !data) {
-      return <AnalysisSkeleton />;
+      return (
+        <div className="flex flex-1 flex-col">
+          {timeframeSwitch}
+          <AnalysisSkeleton />
+        </div>
+      );
     }
 
     if (error && !data) {
       return (
-        <div className="my-8 flex flex-col items-center justify-center text-center">
-          <AlertTriangle className="h-8 w-8 text-rose-500" />
-          <p className="mt-2 text-sm font-medium text-slate-900 dark:text-zinc-100">
-            Analisis AI belum tersedia
-          </p>
-          <p className="mt-1 max-w-sm text-xs text-slate-600 dark:text-zinc-400">
-            {error}
-          </p>
-          <button
-            type="button"
-            onClick={onRetry}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Analisis Ulang
-          </button>
+        <div className="flex flex-1 flex-col">
+          {timeframeSwitch}
+          <div className="my-8 flex flex-col items-center justify-center text-center">
+            <AlertTriangle className="h-8 w-8 text-rose-500" />
+            <p className="mt-2 text-sm font-medium text-slate-900 dark:text-zinc-100">
+              Analisis AI belum tersedia
+            </p>
+            <p className="mt-1 max-w-sm text-xs text-slate-600 dark:text-zinc-400">
+              {error}
+            </p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Analisis Ulang
+            </button>
+          </div>
         </div>
       );
     }
@@ -432,6 +684,18 @@ export function AiAnalysisPanel({
     return (
       <div className="flex flex-1 flex-col justify-between">
         <div>
+          {timeframeSwitch}
+
+          {loading && (
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-200/70 bg-amber-50/70 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+              <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
+              <span>
+                Memperbarui analisis AI untuk mode{" "}
+                {timeframe === "5m" ? "M5 Swing" : "1D Harian"}...
+              </span>
+            </div>
+          )}
+
           {error && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/80 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
               <div className="flex items-center gap-2">
@@ -463,12 +727,18 @@ export function AiAnalysisPanel({
             confidence={data.confidence}
           />
 
-          {technicals && <TechnicalIndicatorsGrid technicals={technicals} />}
+          <TechnicalIndicatorsGrid
+            technicals={technicals}
+            intradayM5={intradayM5}
+            dxy={dxy}
+            timeframe={timeframe}
+            onJumpToGuide={handleJumpToGuide}
+          />
 
           {/* Ringkasan */}
           <div className="mt-4">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-              Ringkasan Hari Ini
+              Ringkasan Kondisi Pasar
             </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-700 dark:text-zinc-200">
               {data.summary}
@@ -493,10 +763,12 @@ export function AiAnalysisPanel({
             </ul>
           </div>
 
-          {/* Prospek Jangka Pendek */}
+          {/* Prospek */}
           <div className="mt-4 rounded-xl border border-amber-200/70 bg-amber-50/60 p-3.5 dark:border-amber-500/20 dark:bg-amber-950/20">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-              Prospek Jangka Pendek (1–7 Hari)
+              {timeframe === "5m"
+                ? "Prospek Swing M5 (15 Menit – Beberapa Jam)"
+                : "Prospek Jangka Pendek (1–7 Hari)"}
             </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-700 dark:text-zinc-200">
               {data.short_term_outlook}
@@ -541,8 +813,8 @@ export function AiAnalysisPanel({
                 Paste (Ctrl+V) atau Upload Screenshot Chart
               </p>
               <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
-                Screenshot TradingView Anda lalu paste langsung di sini, atau
-                pilih file PNG/JPEG/WEBP.
+                Screenshot TradingView 5m Anda lalu paste langsung di sini,
+                atau pilih file PNG/JPEG/WEBP.
               </p>
               <button
                 type="button"
@@ -582,7 +854,7 @@ export function AiAnalysisPanel({
                   type="text"
                   value={visionNote}
                   onChange={(e) => setVisionNote(e.target.value)}
-                  placeholder="Catatan opsional (mis. XAU/USD 15m)"
+                  placeholder="Catatan opsional (mis. XAU/USD 5m)"
                   maxLength={120}
                   className="h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-amber-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500"
                 />

@@ -4,6 +4,7 @@ export interface OhlcBar {
   high: number;
   low: number;
   close: number;
+  volume?: number;
 }
 
 export interface TechnicalIndicators {
@@ -11,9 +12,14 @@ export interface TechnicalIndicators {
   ma20: number | null;
   ema9: number | null;
   ema21: number | null;
+  ema50: number | null;
   emaCross: "Bullish" | "Bearish" | "Netral";
   rsi14: number | null;
   rsiStatus: "Overbought" | "Oversold" | "Netral";
+  adx14: number | null;
+  adxStatus: "Sideways" | "Mulai Trending" | "Tren Kuat";
+  vwap: number | null;
+  vwapBias: "Di atas VWAP" | "Di bawah VWAP" | "Dekat VWAP" | null;
   macd: {
     line: number;
     signal: number;
@@ -26,6 +32,7 @@ export interface TechnicalIndicators {
     lower: number;
   } | null;
   atr14: number | null;
+  suggestedSlDistanceUSD: number | null;
   supportLevels: number[];
   resistanceLevels: number[];
   candlestickPattern: string;
@@ -88,6 +95,95 @@ function computeRsi14(closes: number[]): number | null {
   if (avgLoss === 0) return 100;
   const rs = avgGain / avgLoss;
   return round2(100 - 100 / (1 + rs));
+}
+
+function computeAdx14(bars: OhlcBar[]): number | null {
+  const period = 14;
+  if (bars.length < period * 2 + 1) return null;
+
+  const trList: number[] = [];
+  const plusDmList: number[] = [];
+  const minusDmList: number[] = [];
+
+  for (let i = 1; i < bars.length; i++) {
+    const curr = bars[i];
+    const prev = bars[i - 1];
+    const tr = Math.max(
+      curr.high - curr.low,
+      Math.abs(curr.high - prev.close),
+      Math.abs(curr.low - prev.close)
+    );
+    const upMove = curr.high - prev.high;
+    const downMove = prev.low - curr.low;
+
+    const plusDm = upMove > downMove && upMove > 0 ? upMove : 0;
+    const minusDm = downMove > upMove && downMove > 0 ? downMove : 0;
+
+    trList.push(tr);
+    plusDmList.push(plusDm);
+    minusDmList.push(minusDm);
+  }
+
+  let smoothTr = 0;
+  let smoothPlusDm = 0;
+  let smoothMinusDm = 0;
+  for (let i = 0; i < period; i++) {
+    smoothTr += trList[i];
+    smoothPlusDm += plusDmList[i];
+    smoothMinusDm += minusDmList[i];
+  }
+
+  const dxList: number[] = [];
+  for (let i = period; i < trList.length; i++) {
+    if (i > period) {
+      smoothTr = smoothTr - smoothTr / period + trList[i];
+      smoothPlusDm = smoothPlusDm - smoothPlusDm / period + plusDmList[i];
+      smoothMinusDm = smoothMinusDm - smoothMinusDm / period + minusDmList[i];
+    }
+
+    if (smoothTr <= 0) continue;
+    const plusDi = (smoothPlusDm / smoothTr) * 100;
+    const minusDi = (smoothMinusDm / smoothTr) * 100;
+    const diSum = plusDi + minusDi;
+    const dx = diSum > 0 ? (Math.abs(plusDi - minusDi) / diSum) * 100 : 0;
+    dxList.push(dx);
+  }
+
+  if (dxList.length < period) return null;
+
+  let adx = 0;
+  for (let i = 0; i < period; i++) {
+    adx += dxList[i];
+  }
+  adx /= period;
+
+  for (let i = period; i < dxList.length; i++) {
+    adx = (adx * (period - 1) + dxList[i]) / period;
+  }
+
+  return round2(adx);
+}
+
+function computeIntradayVwap(bars: OhlcBar[]): number | null {
+  if (bars.length === 0) return null;
+  const latestDay = bars[bars.length - 1].date.slice(0, 10);
+  const sameDayBars = bars.filter((b) => b.date.slice(0, 10) === latestDay);
+  const window = sameDayBars.length >= 12 ? sameDayBars : bars.slice(-48);
+
+  let pvSum = 0;
+  let volSum = 0;
+  for (const bar of window) {
+    const typicalPrice = (bar.high + bar.low + bar.close) / 3;
+    const vol =
+      typeof bar.volume === "number" && Number.isFinite(bar.volume) && bar.volume > 0
+        ? bar.volume
+        : 1;
+    pvSum += typicalPrice * vol;
+    volSum += vol;
+  }
+
+  if (volSum <= 0) return null;
+  return round2(pvSum / volSum);
 }
 
 function computeMacd(closes: number[]): TechnicalIndicators["macd"] {
@@ -163,12 +259,13 @@ function computeAtr14(bars: OhlcBar[]): number | null {
 
 function deduplicateLevels(
   levels: number[],
-  minGapPercent = 0.0025
+  minGapPercent = 0.002
 ): number[] {
   const result: number[] = [];
   for (const level of levels) {
     const tooClose = result.some(
-      (existing) => Math.abs(existing - level) / Math.max(existing, 1) < minGapPercent
+      (existing) =>
+        Math.abs(existing - level) / Math.max(existing, 1) < minGapPercent
     );
     if (!tooClose) {
       result.push(round2(level));
@@ -182,7 +279,7 @@ function computeSupportResistance(
   currentPrice: number
 ): { supportLevels: number[]; resistanceLevels: number[] } {
   const candidates: number[] = [];
-  const window = bars.slice(-30);
+  const window = bars.slice(-48);
 
   if (window.length > 0) {
     const last = window[window.length - 1];
@@ -214,10 +311,12 @@ function computeSupportResistance(
   }
 
   const supportsRaw = candidates
-    .filter((lvl) => Number.isFinite(lvl) && lvl > 0 && lvl < currentPrice * 0.999)
+    .filter(
+      (lvl) => Number.isFinite(lvl) && lvl > 0 && lvl < currentPrice * 0.9994
+    )
     .sort((a, b) => b - a);
   const resistancesRaw = candidates
-    .filter((lvl) => Number.isFinite(lvl) && lvl > currentPrice * 1.001)
+    .filter((lvl) => Number.isFinite(lvl) && lvl > currentPrice * 1.0006)
     .sort((a, b) => a - b);
 
   return {
@@ -274,7 +373,8 @@ function detectCandlestickPattern(bars: OhlcBar[]): string {
 
 export function computeTechnicalIndicators(
   bars: OhlcBar[],
-  currentPriceUSD: number
+  currentPriceUSD: number,
+  options?: { includeVwap?: boolean }
 ): TechnicalIndicators {
   const closes = bars.map((b) => b.close);
 
@@ -282,16 +382,19 @@ export function computeTechnicalIndicators(
   const ma20 = computeSma(closes, 20);
   const ema9Series = computeEmaSeries(closes, 9);
   const ema21Series = computeEmaSeries(closes, 21);
+  const ema50Series = computeEmaSeries(closes, 50);
 
   const ema9 =
     ema9Series.length > 0 ? round2(ema9Series[ema9Series.length - 1]) : null;
   const ema21 =
     ema21Series.length > 0 ? round2(ema21Series[ema21Series.length - 1]) : null;
+  const ema50 =
+    ema50Series.length > 0 ? round2(ema50Series[ema50Series.length - 1]) : null;
 
   let emaCross: "Bullish" | "Bearish" | "Netral" = "Netral";
   if (ema9 !== null && ema21 !== null) {
-    if (ema9 > ema21 * 1.0005) emaCross = "Bullish";
-    else if (ema9 < ema21 * 0.9995) emaCross = "Bearish";
+    if (ema9 > ema21 * 1.0002) emaCross = "Bullish";
+    else if (ema9 < ema21 * 0.9998) emaCross = "Bearish";
   }
 
   const rsi14 = computeRsi14(closes);
@@ -304,9 +407,29 @@ export function computeTechnicalIndicators(
           : "Netral"
       : "Netral";
 
+  const adx14 = computeAdx14(bars);
+  const adxStatus: "Sideways" | "Mulai Trending" | "Tren Kuat" =
+    adx14 !== null
+      ? adx14 >= 25
+        ? "Tren Kuat"
+        : adx14 >= 20
+          ? "Mulai Trending"
+          : "Sideways"
+      : "Sideways";
+
+  const vwap = options?.includeVwap ? computeIntradayVwap(bars) : null;
+  let vwapBias: TechnicalIndicators["vwapBias"] = null;
+  if (vwap !== null && vwap > 0) {
+    const diffRatio = (currentPriceUSD - vwap) / vwap;
+    if (diffRatio > 0.0005) vwapBias = "Di atas VWAP";
+    else if (diffRatio < -0.0005) vwapBias = "Di bawah VWAP";
+    else vwapBias = "Dekat VWAP";
+  }
+
   const macd = computeMacd(closes);
   const bollinger = computeBollinger(closes, 20);
   const atr14 = computeAtr14(bars);
+  const suggestedSlDistanceUSD = atr14 !== null ? round2(atr14 * 1.5) : null;
   const { supportLevels, resistanceLevels } = computeSupportResistance(
     bars,
     currentPriceUSD
@@ -318,12 +441,18 @@ export function computeTechnicalIndicators(
     ma20,
     ema9,
     ema21,
+    ema50,
     emaCross,
     rsi14,
     rsiStatus,
+    adx14,
+    adxStatus,
+    vwap,
+    vwapBias,
     macd,
     bollinger,
     atr14,
+    suggestedSlDistanceUSD,
     supportLevels,
     resistanceLevels,
     candlestickPattern,

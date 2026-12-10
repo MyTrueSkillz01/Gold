@@ -1,11 +1,15 @@
 import { GoogleGenAI, Type, type Schema } from "@google/genai";
 import { getMarketData, type MarketData } from "@/lib/market";
 import { getNewsData, type NewsData } from "@/lib/news";
+import type { TechnicalIndicators } from "@/lib/technicals";
+
+export type AnalysisTimeframe = "5m" | "1d";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const GEMINI_MODEL =
   process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
-export const ANALYZE_CACHE_TTL_MS = 30 * 60 * 1000; // 30 menit
+export const ANALYZE_M5_CACHE_TTL_MS = 5 * 60 * 1000; // 5 menit untuk M5 intraday
+export const ANALYZE_1D_CACHE_TTL_MS = 30 * 60 * 1000; // 30 menit untuk 1D harian
 export const MAX_CHART_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB
 export const DEFAULT_DISCLAIMER =
   "Analisis ini dihasilkan oleh AI sebagai alat bantu riset, bukan saran finansial.";
@@ -47,6 +51,7 @@ export interface ChartVisionAnalysis {
 
 export interface AnalysisResult {
   analysis: GoldAnalysis;
+  timeframe: AnalysisTimeframe;
   updatedAt: string;
   model: string;
   cached: boolean;
@@ -69,20 +74,21 @@ const VALID_SENTIMENTS: readonly Sentiment[] = ["Bullish", "Bearish", "Netral"];
 const VALID_CONFIDENCES: readonly Confidence[] = ["Tinggi", "Sedang", "Rendah"];
 
 const SYSTEM_INSTRUCTION = [
-  "Peran: Anda adalah analis pasar komoditas emas yang objektif, ringkas, dan berbasis data teknikal serta fundamental.",
+  "Peran: Anda adalah analis pasar komoditas emas yang objektif, ringkas, dan berbasis data teknikal multi-timeframe serta fundamental.",
   "Aturan:",
   "1. Jangan pernah memberikan jaminan harga pasti atau ajakan beli/jual secara langsung.",
-  "2. Fokus pada sentimen pasar, skor probabilitas bullish (bullish_percent 0-100), pemicu utama, indikator teknikal OHLC (MA7, MA20, EMA 9/21, RSI14, MACD, Bollinger Bands, Support/Resistance, pola candlestick), dan berita ekonomi AS/The Fed.",
+  "2. Fokus pada sentimen pasar, skor probabilitas bullish (bullish_percent 0-100), pemicu utama, indikator teknikal OHLC (VWAP, EMA 9/21/50, RSI 14, ADX 14, ATR 14 & estimasi jarak SL, MACD, Support/Resistance, pola candlestick), korelasi DXY, dan berita ekonomi AS/The Fed.",
   "3. Pastikan nilai bullish_percent konsisten dengan sentiment: Bullish (56-95), Bearish (5-44), Netral (45-55).",
-  "4. Gunakan Bahasa Indonesia yang jelas, natural, dan profesional.",
-  "5. Selalu hasilkan output JSON valid sesuai skema yang ditentukan.",
-  `6. Untuk field disclaimer, gunakan kalimat: "${DEFAULT_DISCLAIMER}"`,
+  "4. Jika menganalisis mode M5 Swing, jelaskan konteks sesi intraday (15 menit - beberapa jam ke depan), posisi terhadap VWAP/EMA, apakah ADX menunjukkan pasar sideways (<20) atau trending (>=20), serta catatan volatilitas ATR.",
+  "5. Gunakan Bahasa Indonesia yang jelas, natural, dan profesional.",
+  "6. Selalu hasilkan output JSON valid sesuai skema yang ditentukan.",
+  `7. Untuk field disclaimer, gunakan kalimat: "${DEFAULT_DISCLAIMER}"`,
 ].join("\n");
 
 const VISION_SYSTEM_INSTRUCTION = [
   "Peran: Anda adalah analis teknikal chart emas (XAU/USD & komoditas) yang objektif dan berbasis aksi harga (price action).",
   "Aturan:",
-  "1. Baca gambar screenshot chart candlestick secara teliti: struktur tren, timeframe (jika terlihat), garis moving average/indikator, pola chart, serta area support dan resistance visual.",
+  "1. Baca gambar screenshot chart candlestick secara teliti: struktur tren, timeframe (jika terlihat), garis VWAP/EMA/indikator, pola chart, serta area support dan resistance visual.",
   "2. Jangan pernah memberikan jaminan harga pasti atau ajakan beli/jual langsung.",
   "3. Pastikan nilai bullish_percent (0-100) konsisten dengan sentiment: Bullish (56-95), Bearish (5-44), Netral (45-55).",
   "4. Gunakan Bahasa Indonesia yang jelas, ringkas, dan profesional.",
@@ -95,7 +101,7 @@ const ANALYSIS_RESPONSE_SCHEMA: Schema = {
     sentiment: {
       type: Type.STRING,
       enum: ["Bullish", "Bearish", "Netral"],
-      description: "Sentimen pasar emas jangka pendek saat ini.",
+      description: "Sentimen pasar emas saat ini.",
     },
     bullish_percent: {
       type: Type.INTEGER,
@@ -111,7 +117,7 @@ const ANALYSIS_RESPONSE_SCHEMA: Schema = {
     summary: {
       type: Type.STRING,
       description:
-        "Ringkasan kondisi pasar emas hari ini dalam 2-3 kalimat mencakup indikator teknikal dan sentimen makro.",
+        "Ringkasan kondisi pasar emas dalam 2-3 kalimat mencakup indikator teknikal utama dan sentimen makro.",
     },
     key_drivers: {
       type: Type.ARRAY,
@@ -121,7 +127,7 @@ const ANALYSIS_RESPONSE_SCHEMA: Schema = {
     short_term_outlook: {
       type: Type.STRING,
       description:
-        "Analisis arah tren jangka pendek (1-7 hari) berdasarkan indikator OHLC, level support/resistance, dan berita terbaru.",
+        "Skenario pergerakan harga sesuai timeframe analisis berdasarkan indikator teknikal, level support/resistance, dan berita terbaru.",
     },
     disclaimer: {
       type: Type.STRING,
@@ -211,7 +217,7 @@ const CHART_VISION_RESPONSE_SCHEMA: Schema = {
 };
 
 const globalForAnalyzeCache = globalThis as typeof globalThis & {
-  __goldAnalyzeCache?: AnalyzeCacheEntry | null;
+  __goldAnalyzeCacheByTf?: Partial<Record<AnalysisTimeframe, AnalyzeCacheEntry>>;
 };
 
 export class MissingGeminiKeyError extends Error {
@@ -228,39 +234,25 @@ export class ChartInputError extends Error {
   }
 }
 
-function summarizeMarketForPrompt(market: MarketData): string {
-  const prices = market.history.map((h) => h.priceUSD);
-  const high30d =
-    prices.length > 0 ? Math.max(...prices) : market.currentPriceUSD;
-  const low30d =
-    prices.length > 0 ? Math.min(...prices) : market.currentPriceUSD;
-  const firstPrice = prices[0] ?? market.currentPriceUSD;
-  const change30dPercent =
-    firstPrice > 0
-      ? (((market.currentPriceUSD - firstPrice) / firstPrice) * 100).toFixed(2)
-      : "0.00";
-
-  const ma7DiffPercent =
-    market.latestMa7USD && market.latestMa7USD > 0
-      ? (
-          ((market.currentPriceUSD - market.latestMa7USD) /
-            market.latestMa7USD) *
-          100
-        ).toFixed(2)
-      : null;
-
-  const t = market.technicals;
-  const technicalLines = [
-    `- Indikator Teknikal OHLC (GC=F Harian):`,
+function formatTechnicalBlock(
+  label: string,
+  t: TechnicalIndicators
+): string[] {
+  return [
+    `- Indikator Teknikal ${label}:`,
+    ...(t.vwap !== null
+      ? [`  * VWAP: $${t.vwap.toFixed(2)} (${t.vwapBias ?? "Netral"})`]
+      : []),
     `  * MA7: ${t.ma7 !== null ? `$${t.ma7.toFixed(2)}` : "N/A"} | MA20: ${
       t.ma20 !== null ? `$${t.ma20.toFixed(2)}` : "N/A"
     }`,
-    `  * EMA9 / EMA21: ${
+    `  * EMA9 / EMA21 / EMA50: ${
       t.ema9 !== null && t.ema21 !== null
         ? `$${t.ema9.toFixed(2)} / $${t.ema21.toFixed(2)} (${t.emaCross})`
         : "N/A"
-    }`,
+    } | EMA50: ${t.ema50 !== null ? `$${t.ema50.toFixed(2)}` : "N/A"}`,
     `  * RSI(14): ${t.rsi14 !== null ? `${t.rsi14} (${t.rsiStatus})` : "N/A"}`,
+    `  * ADX(14): ${t.adx14 !== null ? `${t.adx14} (${t.adxStatus})` : "N/A"}`,
     `  * MACD(12,26,9): ${
       t.macd
         ? `Line ${t.macd.line}, Signal ${t.macd.signal}, Hist ${t.macd.histogram} (${t.macd.trend})`
@@ -273,9 +265,13 @@ function summarizeMarketForPrompt(market: MarketData): string {
           )} | Upper $${t.bollinger.upper.toFixed(2)}`
         : "N/A"
     }`,
-    `  * ATR(14): ${t.atr14 !== null ? `$${t.atr14.toFixed(2)}` : "N/A"} | Pola Candle Terakhir: ${
-      t.candlestickPattern
-    }`,
+    `  * ATR(14): ${
+      t.atr14 !== null
+        ? `$${t.atr14.toFixed(2)} (Est. jarak SL 1.5x ATR: ±$${
+            t.suggestedSlDistanceUSD?.toFixed(2) ?? "N/A"
+          })`
+        : "N/A"
+    } | Pola Candle: ${t.candlestickPattern}`,
     `  * Support Terdekat: ${
       t.supportLevels.length > 0
         ? t.supportLevels.map((lvl) => `$${lvl.toFixed(2)}`).join(", ")
@@ -286,45 +282,87 @@ function summarizeMarketForPrompt(market: MarketData): string {
         ? t.resistanceLevels.map((lvl) => `$${lvl.toFixed(2)}`).join(", ")
         : "N/A"
     }`,
-  ].join("\n");
+  ];
+}
 
-  const recentRows = market.history
-    .slice(-7)
-    .map(
-      (point) =>
-        `  - ${point.date}: $${point.priceUSD.toFixed(2)} | MA7: ${
-          point.ma7 !== null ? `$${point.ma7.toFixed(2)}` : "N/A"
-        } | Est. IDR/g: Rp${point.estimatedIdrPerGram.toLocaleString("en-US")}`
-    )
-    .join("\n");
+function summarizeMarketForPrompt(
+  market: MarketData,
+  timeframe: AnalysisTimeframe
+): string {
+  const prices = market.history.map((h) => h.priceUSD);
+  const high30d =
+    prices.length > 0 ? Math.max(...prices) : market.currentPriceUSD;
+  const low30d =
+    prices.length > 0 ? Math.min(...prices) : market.currentPriceUSD;
+  const firstPrice = prices[0] ?? market.currentPriceUSD;
+  const change30dPercent =
+    firstPrice > 0
+      ? (((market.currentPriceUSD - firstPrice) / firstPrice) * 100).toFixed(2)
+      : "0.00";
 
-  return [
-    "DATA PASAR & TEKNIKAL CHART EMAS (Yahoo Finance OHLC):",
+  const lines: string[] = [
+    `DATA PASAR & TEKNIKAL EMAS (Mode Timeframe: ${
+      timeframe === "5m" ? "M5 INTRADAY SWING" : "1D HARIAN"
+    }):`,
     `- Harga Emas Global (GC=F): $${market.currentPriceUSD.toFixed(2)}/oz`,
     `- Penutupan Sebelumnya: $${market.previousCloseUSD.toFixed(2)}/oz`,
     `- Perubahan Harian: ${market.dailyChangeUSD >= 0 ? "+" : ""}$${market.dailyChangeUSD.toFixed(2)} (${
       market.dailyChangePercent >= 0 ? "+" : ""
     }${market.dailyChangePercent.toFixed(2)}%)`,
-    `- Kurs USD/IDR (IDR=X): Rp${market.usdToIdr.toLocaleString("en-US")}`,
-    `- Estimasi Harga Spot Global dalam IDR: Rp${market.estimatedIdrPerGram.toLocaleString("en-US")}/gram`,
-    `- MA7 Terakhir: ${
-      market.latestMa7USD !== null
-        ? `$${market.latestMa7USD.toFixed(2)}/oz`
-        : "N/A"
-    }${
-      ma7DiffPercent !== null
-        ? ` (posisi harga saat ini ${Number(ma7DiffPercent) >= 0 ? "+" : ""}${ma7DiffPercent}% terhadap MA7)`
-        : ""
+    `- Kurs USD/IDR (IDR=X): Rp${market.usdToIdr.toLocaleString("en-US")} | Est. IDR/gram: Rp${market.estimatedIdrPerGram.toLocaleString("en-US")}`,
+    `- Indeks Dolar AS (DXY): ${
+      market.dxy
+        ? `${market.dxy.price.toFixed(2)} (${
+            market.dxy.changePercent >= 0 ? "+" : ""
+          }${market.dxy.changePercent.toFixed(2)}%)`
+        : "Tidak tersedia"
     }`,
-    `- Rentang 30 Hari (${market.history.length} hari perdagangan): Low $${low30d.toFixed(
+    `- Rentang 30 Hari (${market.history.length} hari): Low $${low30d.toFixed(
       2
     )} - High $${high30d.toFixed(2)} | Perubahan 30H: ${
       Number(change30dPercent) >= 0 ? "+" : ""
     }${change30dPercent}%`,
-    technicalLines,
-    "- Pergerakan 7 Hari Terakhir:",
-    recentRows,
-  ].join("\n");
+  ];
+
+  if (timeframe === "5m" && market.intradayM5) {
+    lines.push(
+      `- Sesi M5 (${market.intradayM5.barCount} bar, terakhir ${
+        market.intradayM5.lastCandleTime ?? "N/A"
+      }): Session Low $${
+        market.intradayM5.sessionLow?.toFixed(2) ?? "N/A"
+      } - Session High $${market.intradayM5.sessionHigh?.toFixed(2) ?? "N/A"}`
+    );
+    lines.push(
+      ...formatTechnicalBlock(
+        "M5 Intraday (GC=F 5m)",
+        market.intradayM5.technicals
+      )
+    );
+    lines.push(
+      `- Konteks Bias Harian (1D): MA7 $${
+        market.technicals.ma7?.toFixed(2) ?? "N/A"
+      } | EMA50 $${market.technicals.ema50?.toFixed(2) ?? "N/A"} | RSI(14) 1D: ${
+        market.technicals.rsi14 ?? "N/A"
+      } | ADX(14) 1D: ${market.technicals.adx14 ?? "N/A"} (${
+        market.technicals.adxStatus
+      })`
+    );
+  } else {
+    lines.push(
+      ...formatTechnicalBlock("Harian (GC=F 1D)", market.technicals)
+    );
+    if (market.intradayM5) {
+      lines.push(
+        `- Konteks Intraday M5: VWAP $${
+          market.intradayM5.technicals.vwap?.toFixed(2) ?? "N/A"
+        } (${market.intradayM5.technicals.vwapBias ?? "N/A"}) | RSI M5: ${
+          market.intradayM5.technicals.rsi14 ?? "N/A"
+        } | ADX M5: ${market.intradayM5.technicals.adx14 ?? "N/A"}`
+      );
+    }
+  }
+
+  return lines.join("\n");
 }
 
 function summarizeNewsForPrompt(news: NewsData): string {
@@ -344,14 +382,20 @@ function summarizeNewsForPrompt(news: NewsData): string {
 
 function buildAnalysisPrompt(
   market: MarketData | null,
-  news: NewsData | null
+  news: NewsData | null,
+  timeframe: AnalysisTimeframe
 ): string {
   const sections: string[] = [
     `Tanggal & Waktu Analisis (UTC): ${new Date().toISOString()}`,
+    `Mode Timeframe Diminta: ${
+      timeframe === "5m"
+        ? "M5 Intraday Swing (horizon 15 menit - beberapa jam ke depan)"
+        : "1D Harian (horizon 1-7 hari ke depan)"
+    }`,
   ];
 
   if (market) {
-    sections.push(summarizeMarketForPrompt(market));
+    sections.push(summarizeMarketForPrompt(market, timeframe));
   } else {
     sections.push(
       "DATA PASAR EMAS: Tidak tersedia (gagal dimuat dari Yahoo Finance). Sesuaikan confidence analisis menjadi lebih konservatif."
@@ -367,7 +411,9 @@ function buildAnalysisPrompt(
   }
 
   sections.push(
-    "Instruksi: Analisis kondisi pasar emas saat ini berdasarkan data teknikal chart OHLC (MA, EMA, RSI, MACD, Support/Resistance, pola candle) dan berita The Fed/ekonomi AS di atas, tentukan sentiment serta bullish_percent (0-100), lalu kembalikan JSON sesuai skema."
+    timeframe === "5m"
+      ? "Instruksi: Analisis setup SWING INTRADAY 5 MENIT (M5) saat ini berdasarkan posisi harga terhadap VWAP, EMA 9/21/50, ADX (sideways vs trending), RSI, ATR (jarak SL 1.5x ATR), Support/Resistance M5, korelasi DXY, dan berita The Fed. Jelaskan area pullback atau konfirmasi breakout jangka pendek di short_term_outlook."
+      : "Instruksi: Analisis kondisi pasar emas HARIAN (1D) saat ini berdasarkan data teknikal OHLC (MA, EMA, RSI, ADX, MACD, ATR, Support/Resistance, pola candle), korelasi DXY, dan berita The Fed/ekonomi AS untuk prospek 1-7 hari."
   );
 
   return sections.join("\n\n");
@@ -570,8 +616,33 @@ function parseAndValidateChartVision(rawText: string): ChartVisionAnalysis {
   };
 }
 
-async function generateFreshAnalysis(options?: {
+async function generateWithTransientRetry(
+  ai: GoogleGenAI,
+  params: Parameters<GoogleGenAI["models"]["generateContent"]>[0]
+) {
+  try {
+    return await ai.models.generateContent(params);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const status =
+      typeof error === "object" && error !== null && "status" in error
+        ? Number((error as { status?: unknown }).status)
+        : 0;
+    const isTransient =
+      status === 503 ||
+      message.includes("503") ||
+      message.includes("UNAVAILABLE");
+    if (!isTransient) {
+      throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    return await ai.models.generateContent(params);
+  }
+}
+
+async function generateFreshAnalysis(options: {
   force?: boolean;
+  timeframe: AnalysisTimeframe;
 }): Promise<AnalysisResult> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
@@ -579,8 +650,8 @@ async function generateFreshAnalysis(options?: {
   }
 
   const [marketResult, newsResult] = await Promise.allSettled([
-    getMarketData({ force: options?.force }),
-    getNewsData({ force: options?.force }),
+    getMarketData({ force: options.force }),
+    getNewsData({ force: options.force }),
   ]);
 
   const market =
@@ -596,8 +667,15 @@ async function generateFreshAnalysis(options?: {
   const warnings: string[] = [];
   if (!market) {
     warnings.push("Data pasar gagal dimuat; analisis hanya berbasis berita.");
-  } else if (market.stale) {
-    warnings.push("Data pasar menggunakan cache lama.");
+  } else {
+    if (market.stale) {
+      warnings.push("Data pasar menggunakan cache lama.");
+    }
+    if (options.timeframe === "5m" && !market.intradayM5) {
+      warnings.push(
+        "Data candle M5 sedang tidak tersedia; analisis memakai indikator harian."
+      );
+    }
   }
   if (!news) {
     warnings.push("Data berita gagal dimuat; analisis hanya berbasis data harga.");
@@ -606,9 +684,9 @@ async function generateFreshAnalysis(options?: {
   }
 
   const ai = new GoogleGenAI({ apiKey });
-  const prompt = buildAnalysisPrompt(market, news);
+  const prompt = buildAnalysisPrompt(market, news, options.timeframe);
 
-  const response = await ai.models.generateContent({
+  const response = await generateWithTransientRetry(ai, {
     model: GEMINI_MODEL,
     contents: prompt,
     config: {
@@ -623,6 +701,7 @@ async function generateFreshAnalysis(options?: {
 
   return {
     analysis,
+    timeframe: options.timeframe,
     updatedAt: new Date().toISOString(),
     model: GEMINI_MODEL,
     cached: false,
@@ -632,12 +711,19 @@ async function generateFreshAnalysis(options?: {
 }
 
 /**
- * Generates or returns cached AI gold market analysis using Gemini API (gemini-3.5-flash-lite).
+ * Generates or returns cached AI gold market analysis for 5m intraday swing or 1d daily.
  */
 export async function getGoldAnalysis(options?: {
   force?: boolean;
+  timeframe?: AnalysisTimeframe;
 }): Promise<AnalysisResult> {
-  const existingCache = globalForAnalyzeCache.__goldAnalyzeCache ?? null;
+  const timeframe: AnalysisTimeframe =
+    options?.timeframe === "1d" ? "1d" : "5m";
+  const ttlMs =
+    timeframe === "5m" ? ANALYZE_M5_CACHE_TTL_MS : ANALYZE_1D_CACHE_TTL_MS;
+
+  const cacheMap = (globalForAnalyzeCache.__goldAnalyzeCacheByTf ??= {});
+  const existingCache = cacheMap[timeframe] ?? null;
 
   if (
     !options?.force &&
@@ -652,10 +738,13 @@ export async function getGoldAnalysis(options?: {
   }
 
   try {
-    const freshResult = await generateFreshAnalysis({ force: options?.force });
-    globalForAnalyzeCache.__goldAnalyzeCache = {
+    const freshResult = await generateFreshAnalysis({
+      force: options?.force,
+      timeframe,
+    });
+    cacheMap[timeframe] = {
       data: freshResult,
-      expiresAt: Date.now() + ANALYZE_CACHE_TTL_MS,
+      expiresAt: Date.now() + ttlMs,
     };
     return freshResult;
   } catch (error) {
@@ -728,12 +817,15 @@ export async function analyzeChartImage(input: {
     contextLines.push(`Catatan pengguna: ${input.note.trim()}`);
   }
   if (market) {
+    const m5Tech = market.intradayM5?.technicals;
     contextLines.push(
-      `Konteks harga acuan saat ini (GC=F): $${market.currentPriceUSD.toFixed(
+      `Konteks pasar saat ini (GC=F): $${market.currentPriceUSD.toFixed(
         2
-      )}/oz, RSI14: ${market.technicals.rsi14 ?? "N/A"}, MA7: ${
-        market.latestMa7USD ? `$${market.latestMa7USD.toFixed(2)}` : "N/A"
-      }.`
+      )}/oz, VWAP M5: ${
+        m5Tech?.vwap ? `$${m5Tech.vwap.toFixed(2)}` : "N/A"
+      }, RSI M5: ${m5Tech?.rsi14 ?? "N/A"}, ADX M5: ${
+        m5Tech?.adx14 ?? "N/A"
+      }, DXY: ${market.dxy ? market.dxy.price.toFixed(2) : "N/A"}.`
     );
   }
   if (news && news.items.length > 0) {
@@ -749,7 +841,7 @@ export async function analyzeChartImage(input: {
   );
 
   const ai = new GoogleGenAI({ apiKey });
-  const response = await ai.models.generateContent({
+  const response = await generateWithTransientRetry(ai, {
     model: GEMINI_MODEL,
     contents: [
       {

@@ -6,10 +6,11 @@ import {
 } from "@/lib/technicals";
 
 export const TROY_OUNCE_TO_GRAM = 31.1035;
-export const CACHE_TTL_MS = 30 * 60 * 1000; // 30 menit
+export const CACHE_TTL_MS = 3 * 60 * 1000; // 3 menit (optimal untuk swing M5 & tetap hemat kuota)
 export const HISTORY_DAYS = 30;
 export const MA_WINDOW = 7;
 export const LOOKBACK_CALENDAR_DAYS = 120;
+export const M5_LOOKBACK_DAYS = 4;
 
 export interface MarketHistoryPoint {
   date: string;
@@ -18,6 +19,20 @@ export interface MarketHistoryPoint {
   usdToIdr: number;
   estimatedIdrPerGram: number;
   ma7IdrPerGram: number | null;
+}
+
+export interface IntradayM5Data {
+  timeframe: "5m";
+  barCount: number;
+  lastCandleTime: string | null;
+  sessionHigh: number | null;
+  sessionLow: number | null;
+  technicals: TechnicalIndicators;
+}
+
+export interface DxyQuote {
+  price: number;
+  changePercent: number;
 }
 
 export interface MarketData {
@@ -29,6 +44,8 @@ export interface MarketData {
   estimatedIdrPerGram: number;
   latestMa7USD: number | null;
   technicals: TechnicalIndicators;
+  intradayM5: IntradayM5Data | null;
+  dxy: DxyQuote | null;
   history: MarketHistoryPoint[];
   updatedAt: string;
   cached: boolean;
@@ -65,19 +82,18 @@ function formatDateKey(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-/**
- * Normalizes Yahoo chart quotes into sorted, deduplicated daily close bars.
- */
-function extractDailyBars(
+function normalizeOhlcBars(
   quotes: Array<{
     date: Date;
     open: number | null;
     high: number | null;
     low: number | null;
     close: number | null;
-  }>
-): DailyBar[] {
-  const byDate = new Map<string, DailyBar>();
+    volume?: number | null;
+  }>,
+  keyMode: "day" | "timestamp"
+): OhlcBar[] {
+  const byKey = new Map<string, OhlcBar>();
 
   for (const item of quotes) {
     if (!(item.date instanceof Date) || Number.isNaN(item.date.getTime())) {
@@ -94,12 +110,19 @@ function extractDailyBars(
     const low = isPositiveFinite(item.low)
       ? Math.min(item.low, open, close)
       : Math.min(open, close);
+    const volume =
+      typeof item.volume === "number" &&
+      Number.isFinite(item.volume) &&
+      item.volume > 0
+        ? item.volume
+        : undefined;
 
-    const dateKey = formatDateKey(item.date);
-    byDate.set(dateKey, { date: dateKey, open, high, low, close });
+    const key =
+      keyMode === "day" ? formatDateKey(item.date) : item.date.toISOString();
+    byKey.set(key, { date: key, open, high, low, close, volume });
   }
 
-  return Array.from(byDate.values()).sort((a, b) =>
+  return Array.from(byKey.values()).sort((a, b) =>
     a.date.localeCompare(b.date)
   );
 }
@@ -212,19 +235,73 @@ function resolvePreviousCloseUSD(
   return goldBars[0] ? roundTo(goldBars[0].close, 2) : currentPriceUSD;
 }
 
+function buildIntradayM5Data(
+  m5Quotes: Array<{
+    date: Date;
+    open: number | null;
+    high: number | null;
+    low: number | null;
+    close: number | null;
+    volume?: number | null;
+  }>,
+  currentPriceUSD: number
+): IntradayM5Data | null {
+  const m5Bars = normalizeOhlcBars(m5Quotes, "timestamp");
+  if (m5Bars.length < 15) {
+    return null;
+  }
+
+  const latestDay = m5Bars[m5Bars.length - 1].date.slice(0, 10);
+  const sameDayBars = m5Bars.filter((b) => b.date.slice(0, 10) === latestDay);
+  const sessionWindow =
+    sameDayBars.length >= 12 ? sameDayBars : m5Bars.slice(-48);
+
+  const sessionHigh = roundTo(
+    Math.max(...sessionWindow.map((b) => b.high)),
+    2
+  );
+  const sessionLow = roundTo(Math.min(...sessionWindow.map((b) => b.low)), 2);
+
+  return {
+    timeframe: "5m",
+    barCount: m5Bars.length,
+    lastCandleTime: m5Bars[m5Bars.length - 1].date,
+    sessionHigh,
+    sessionLow,
+    technicals: computeTechnicalIndicators(m5Bars, currentPriceUSD, {
+      includeVwap: true,
+    }),
+  };
+}
+
 async function fetchFreshMarketData(): Promise<MarketData> {
   const period2 = new Date();
   const period1 = new Date(
     period2.getTime() - LOOKBACK_CALENDAR_DAYS * 24 * 60 * 60 * 1000
   );
+  const m5Period1 = new Date(
+    period2.getTime() - M5_LOOKBACK_DAYS * 24 * 60 * 60 * 1000
+  );
 
-  const [goldChartRes, idrChartRes, goldQuoteRes, idrQuoteRes] =
-    await Promise.allSettled([
-      yahooFinance.chart("GC=F", { period1, period2, interval: "1d" }),
-      yahooFinance.chart("IDR=X", { period1, period2, interval: "1d" }),
-      yahooFinance.quote("GC=F"),
-      yahooFinance.quote("IDR=X"),
-    ]);
+  const [
+    goldChartRes,
+    idrChartRes,
+    goldQuoteRes,
+    idrQuoteRes,
+    goldM5ChartRes,
+    dxyQuoteRes,
+  ] = await Promise.allSettled([
+    yahooFinance.chart("GC=F", { period1, period2, interval: "1d" }),
+    yahooFinance.chart("IDR=X", { period1, period2, interval: "1d" }),
+    yahooFinance.quote("GC=F"),
+    yahooFinance.quote("IDR=X"),
+    yahooFinance.chart("GC=F", {
+      period1: m5Period1,
+      period2,
+      interval: "5m",
+    }),
+    yahooFinance.quote("DX-Y.NYB"),
+  ]);
 
   if (goldChartRes.status === "rejected") {
     throw new Error(
@@ -252,8 +329,8 @@ async function fetchFreshMarketData(): Promise<MarketData> {
   const idrQuote =
     idrQuoteRes.status === "fulfilled" ? idrQuoteRes.value : null;
 
-  const goldBars = extractDailyBars(goldChart.quotes);
-  const idrBars = extractDailyBars(idrChart.quotes);
+  const goldBars = normalizeOhlcBars(goldChart.quotes, "day");
+  const idrBars = normalizeOhlcBars(idrChart.quotes, "day");
 
   if (goldBars.length === 0) {
     throw new Error("Data historis GC=F dari Yahoo Finance kosong.");
@@ -300,7 +377,27 @@ async function fetchFreshMarketData(): Promise<MarketData> {
   const history = buildHistorySeries(goldBars, idrBars, usdToIdr);
   const latestMa7USD =
     history.length > 0 ? history[history.length - 1].ma7 : null;
-  const technicals = computeTechnicalIndicators(goldBars, currentPriceUSD);
+  const technicals = computeTechnicalIndicators(goldBars, currentPriceUSD, {
+    includeVwap: false,
+  });
+
+  const intradayM5 =
+    goldM5ChartRes.status === "fulfilled"
+      ? buildIntradayM5Data(goldM5ChartRes.value.quotes, currentPriceUSD)
+      : null;
+
+  const dxyQuote =
+    dxyQuoteRes.status === "fulfilled" ? dxyQuoteRes.value : null;
+  const dxy: DxyQuote | null = isPositiveFinite(dxyQuote?.regularMarketPrice)
+    ? {
+        price: roundTo(dxyQuote.regularMarketPrice, 2),
+        changePercent:
+          typeof dxyQuote.regularMarketChangePercent === "number" &&
+          Number.isFinite(dxyQuote.regularMarketChangePercent)
+            ? roundTo(dxyQuote.regularMarketChangePercent, 2)
+            : 0,
+      }
+    : null;
 
   return {
     currentPriceUSD,
@@ -311,6 +408,8 @@ async function fetchFreshMarketData(): Promise<MarketData> {
     estimatedIdrPerGram,
     latestMa7USD,
     technicals,
+    intradayM5,
+    dxy,
     history,
     updatedAt: new Date().toISOString(),
     cached: false,
@@ -320,7 +419,7 @@ async function fetchFreshMarketData(): Promise<MarketData> {
 }
 
 /**
- * Returns latest & 30-day historical gold market metrics with 30-minute in-memory caching.
+ * Returns latest, 5m intraday swing indicators, DXY, and 30-day historical gold metrics.
  */
 export async function getMarketData(options?: {
   force?: boolean;

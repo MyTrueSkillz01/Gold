@@ -410,8 +410,8 @@ export function GoldPriceChart({
           <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
             {activeTab === "LIVE"
               ? tvSymbol === "OANDA:XAUUSD"
-                ? "XAU/USD Spot Real-Time (aktif 24/5 Senin–Jumat, WIB)"
-                : "PAXG/USDT Emas Tokenisasi Real-Time (aktif 24/7 termasuk akhir pekan, WIB)"
+                ? "XAU/USD Spot Real-Time (5m • VWAP, EMA, RSI • aktif 24/5 Senin–Jumat, WIB)"
+                : "PAXG/USDT Emas Tokenisasi Real-Time (5m • VWAP, EMA, RSI • aktif 24/7, WIB)"
               : data
                 ? `${data.history.length} hari perdagangan terakhir • ${
                     mode === "USD"
