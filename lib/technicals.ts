@@ -7,6 +7,25 @@ export interface OhlcBar {
   volume?: number;
 }
 
+export type SetupBias = "Prioritas Buy" | "Prioritas Sell" | "Wait & See";
+
+export interface ComputedSideSetup {
+  entryLow: number;
+  entryHigh: number;
+  stopLoss: number;
+  tp1: number;
+  tp2: number;
+  riskRewardTp1: string;
+  riskRewardTp2: string;
+  defaultConfirmation: string;
+}
+
+export interface ComputedTradeSetup {
+  bias: SetupBias;
+  buy: ComputedSideSetup;
+  sell: ComputedSideSetup;
+}
+
 export interface TechnicalIndicators {
   ma7: number | null;
   ma20: number | null;
@@ -36,6 +55,7 @@ export interface TechnicalIndicators {
   supportLevels: number[];
   resistanceLevels: number[];
   candlestickPattern: string;
+  tradeSetup: ComputedTradeSetup;
 }
 
 function round2(value: number): number {
@@ -371,6 +391,164 @@ function detectCandlestickPattern(bars: OhlcBar[]): string {
   return isBullish ? "Bullish Candle" : "Bearish Candle";
 }
 
+function formatRatio(reward: number, risk: number): string {
+  if (risk <= 0) return "1 : 1.5";
+  const ratio = Math.max(1.0, Math.round((reward / risk) * 10) / 10);
+  return `1 : ${ratio.toFixed(1)}`;
+}
+
+function computeTradeSetup(params: {
+  currentPriceUSD: number;
+  atr14: number | null;
+  adx14: number | null;
+  rsi14: number | null;
+  emaCross: "Bullish" | "Bearish" | "Netral";
+  ema50: number | null;
+  ma7: number | null;
+  vwap: number | null;
+  macdTrend: "Bullish" | "Bearish" | "Netral" | null;
+  supportLevels: number[];
+  resistanceLevels: number[];
+  isIntraday: boolean;
+}): ComputedTradeSetup {
+  const {
+    currentPriceUSD,
+    atr14,
+    adx14,
+    rsi14,
+    emaCross,
+    ema50,
+    ma7,
+    vwap,
+    macdTrend,
+    supportLevels,
+    resistanceLevels,
+    isIntraday,
+  } = params;
+
+  const unitAtr =
+    atr14 !== null && atr14 > 0
+      ? atr14
+      : round2(Math.max(1, currentPriceUSD * 0.0025));
+
+  // Confluence score for initial bias
+  let bias: SetupBias = "Wait & See";
+  if (adx14 === null || adx14 >= 20) {
+    let score = 0;
+    if (vwap !== null) {
+      if (currentPriceUSD > vwap * 1.0005) score += 1;
+      else if (currentPriceUSD < vwap * 0.9995) score -= 1;
+    } else if (ma7 !== null) {
+      if (currentPriceUSD > ma7) score += 1;
+      else if (currentPriceUSD < ma7) score -= 1;
+    }
+    if (emaCross === "Bullish") score += 1;
+    else if (emaCross === "Bearish") score -= 1;
+
+    if (ema50 !== null) {
+      if (currentPriceUSD > ema50) score += 1;
+      else if (currentPriceUSD < ema50) score -= 1;
+    }
+
+    if (macdTrend === "Bullish") score += 1;
+    else if (macdTrend === "Bearish") score -= 1;
+
+    if (rsi14 !== null) {
+      if (rsi14 >= 72) score -= 1;
+      else if (rsi14 <= 28) score += 1;
+    }
+
+    if (score >= 2) bias = "Prioritas Buy";
+    else if (score <= -2) bias = "Prioritas Sell";
+  }
+
+  // Buy (Long) setup below/near support & pullback zone
+  const rawBuyCandidate =
+    supportLevels[0] &&
+    supportLevels[0] < currentPriceUSD - 0.08 * unitAtr &&
+    supportLevels[0] >= currentPriceUSD - 1.2 * unitAtr
+      ? supportLevels[0]
+      : currentPriceUSD - 0.25 * unitAtr;
+
+  const buyEntryHigh = round2(
+    Math.min(currentPriceUSD - 0.1 * unitAtr, rawBuyCandidate)
+  );
+  const buyEntryLow = round2(Math.max(0.01, buyEntryHigh - 0.35 * unitAtr));
+  const buyEntryMid = (buyEntryLow + buyEntryHigh) / 2;
+  const buyStopLoss = round2(Math.max(0.01, buyEntryLow - 1.35 * unitAtr));
+  const buyRisk = Math.max(0.5, buyEntryMid - buyStopLoss);
+
+  const buyTp1 =
+    resistanceLevels[0] && resistanceLevels[0] >= buyEntryMid + 1.3 * buyRisk
+      ? round2(resistanceLevels[0])
+      : round2(buyEntryMid + 1.5 * buyRisk);
+  const buyTp2 =
+    resistanceLevels[1] &&
+    resistanceLevels[1] >= buyEntryMid + 2.2 * buyRisk &&
+    resistanceLevels[1] > buyTp1 + 0.3 * buyRisk
+      ? round2(resistanceLevels[1])
+      : round2(Math.max(buyTp1 + 0.8 * buyRisk, buyEntryMid + 2.5 * buyRisk));
+
+  // Sell (Short) setup near resistance & rally zone
+  const rawSellCandidate =
+    resistanceLevels[0] &&
+    resistanceLevels[0] > currentPriceUSD + 0.08 * unitAtr &&
+    resistanceLevels[0] <= currentPriceUSD + 1.2 * unitAtr
+      ? resistanceLevels[0]
+      : currentPriceUSD + 0.25 * unitAtr;
+
+  const sellEntryLow = round2(
+    Math.max(currentPriceUSD + 0.1 * unitAtr, rawSellCandidate)
+  );
+  const sellEntryHigh = round2(sellEntryLow + 0.35 * unitAtr);
+  const sellEntryMid = (sellEntryLow + sellEntryHigh) / 2;
+  const sellStopLoss = round2(sellEntryHigh + 1.35 * unitAtr);
+  const sellRisk = Math.max(0.5, sellStopLoss - sellEntryMid);
+
+  const sellTp1 =
+    supportLevels[0] && supportLevels[0] <= sellEntryMid - 1.3 * sellRisk
+      ? round2(supportLevels[0])
+      : round2(Math.max(0.01, sellEntryMid - 1.5 * sellRisk));
+  const sellTp2 =
+    supportLevels[1] &&
+    supportLevels[1] <= sellEntryMid - 2.2 * sellRisk &&
+    supportLevels[1] < sellTp1 - 0.3 * sellRisk
+      ? round2(supportLevels[1])
+      : round2(
+          Math.max(
+            0.01,
+            Math.min(sellTp1 - 0.8 * sellRisk, sellEntryMid - 2.5 * sellRisk)
+          )
+        );
+
+  const tfName = isIntraday ? "M5" : "Harian (1D)";
+  const buyAnchor = isIntraday && vwap !== null ? "VWAP/EMA 9" : "MA7/EMA 9";
+
+  return {
+    bias,
+    buy: {
+      entryLow: buyEntryLow,
+      entryHigh: buyEntryHigh,
+      stopLoss: buyStopLoss,
+      tp1: buyTp1,
+      tp2: buyTp2,
+      riskRewardTp1: formatRatio(buyTp1 - buyEntryMid, buyRisk),
+      riskRewardTp2: formatRatio(buyTp2 - buyEntryMid, buyRisk),
+      defaultConfirmation: `Tunggu candle ${tfName} membentuk rejection bullish di zona support dan close di atas ${buyAnchor} dengan RSI > 45.`,
+    },
+    sell: {
+      entryLow: sellEntryLow,
+      entryHigh: sellEntryHigh,
+      stopLoss: sellStopLoss,
+      tp1: sellTp1,
+      tp2: sellTp2,
+      riskRewardTp1: formatRatio(sellEntryMid - sellTp1, sellRisk),
+      riskRewardTp2: formatRatio(sellEntryMid - sellTp2, sellRisk),
+      defaultConfirmation: `Tunggu candle ${tfName} gagal menembus resistance (rejection bearish) dan bertahan di bawah ${buyAnchor} dengan RSI < 55.`,
+    },
+  };
+}
+
 export function computeTechnicalIndicators(
   bars: OhlcBar[],
   currentPriceUSD: number,
@@ -435,6 +613,20 @@ export function computeTechnicalIndicators(
     currentPriceUSD
   );
   const candlestickPattern = detectCandlestickPattern(bars);
+  const tradeSetup = computeTradeSetup({
+    currentPriceUSD,
+    atr14,
+    adx14,
+    rsi14,
+    emaCross,
+    ema50,
+    ma7,
+    vwap,
+    macdTrend: macd?.trend ?? null,
+    supportLevels,
+    resistanceLevels,
+    isIntraday: Boolean(options?.includeVwap),
+  });
 
   return {
     ma7,
@@ -456,5 +648,6 @@ export function computeTechnicalIndicators(
     supportLevels,
     resistanceLevels,
     candlestickPattern,
+    tradeSetup,
   };
 }

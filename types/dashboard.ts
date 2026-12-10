@@ -1,4 +1,38 @@
 export type AnalysisTimeframe = "5m" | "1d";
+export type SetupBias = "Prioritas Buy" | "Prioritas Sell" | "Wait & See";
+
+export interface ComputedSideSetup {
+  entryLow: number;
+  entryHigh: number;
+  stopLoss: number;
+  tp1: number;
+  tp2: number;
+  riskRewardTp1: string;
+  riskRewardTp2: string;
+  defaultConfirmation: string;
+}
+
+export interface ComputedTradeSetup {
+  bias: SetupBias;
+  buy: ComputedSideSetup;
+  sell: ComputedSideSetup;
+}
+
+export interface TradePlanScenario {
+  entry_zone: string;
+  stop_loss: string;
+  take_profit_1: string;
+  take_profit_2: string;
+  risk_reward: string;
+  confirmation: string;
+}
+
+export interface TradeSetupAdvice {
+  bias: SetupBias;
+  reason: string;
+  buy: TradePlanScenario;
+  sell: TradePlanScenario;
+}
 
 export interface TechnicalIndicators {
   ma7: number | null;
@@ -29,6 +63,7 @@ export interface TechnicalIndicators {
   supportLevels: number[];
   resistanceLevels: number[];
   candlestickPattern: string;
+  tradeSetup?: ComputedTradeSetup;
 }
 
 export interface IntradayM5Data {
@@ -92,6 +127,7 @@ export interface GoldAnalysis {
   summary: string;
   key_drivers: string[];
   short_term_outlook: string;
+  trade_setup?: TradeSetupAdvice;
   disclaimer: string;
 }
 
@@ -107,6 +143,7 @@ export interface ChartVisionAnalysis {
   resistance_zones: string[];
   summary: string;
   short_term_outlook: string;
+  trade_setup?: TradeSetupAdvice;
   disclaimer: string;
 }
 

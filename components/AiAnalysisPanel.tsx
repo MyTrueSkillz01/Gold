@@ -25,7 +25,10 @@ import type {
   GoldAnalysis,
   IntradayM5Data,
   Sentiment,
+  SetupBias,
   TechnicalIndicators,
+  TradePlanScenario,
+  TradeSetupAdvice,
 } from "@/types/dashboard";
 import { formatSignedPercent, formatUSD } from "@/lib/format";
 
@@ -416,6 +419,153 @@ function TechnicalIndicatorsGrid({
   );
 }
 
+const BIAS_BADGE_STYLES: Record<SetupBias, string> = {
+  "Prioritas Buy":
+    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300",
+  "Prioritas Sell":
+    "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300",
+  "Wait & See":
+    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300",
+};
+
+function SideScenarioCard({
+  side,
+  scenario,
+  highlighted,
+}: {
+  side: "BUY" | "SELL";
+  scenario: TradePlanScenario;
+  highlighted: boolean;
+}) {
+  const isBuy = side === "BUY";
+  const cardBorder = isBuy
+    ? highlighted
+      ? "border-emerald-400/80 bg-emerald-50/70 ring-1 ring-emerald-400/40 dark:border-emerald-500/50 dark:bg-emerald-950/25 dark:ring-emerald-500/30"
+      : "border-emerald-200/70 bg-emerald-50/35 dark:border-emerald-500/20 dark:bg-emerald-950/10"
+    : highlighted
+      ? "border-rose-400/80 bg-rose-50/70 ring-1 ring-rose-400/40 dark:border-rose-500/50 dark:bg-rose-950/25 dark:ring-rose-500/30"
+      : "border-rose-200/70 bg-rose-50/35 dark:border-rose-500/20 dark:bg-rose-950/10";
+
+  return (
+    <div className={`rounded-xl border p-3 text-xs ${cardBorder}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className={`inline-flex items-center gap-1 font-bold uppercase tracking-wide ${
+            isBuy
+              ? "text-emerald-700 dark:text-emerald-300"
+              : "text-rose-700 dark:text-rose-300"
+          }`}
+        >
+          {isBuy ? (
+            <TrendingUp className="h-3.5 w-3.5" />
+          ) : (
+            <TrendingDown className="h-3.5 w-3.5" />
+          )}
+          {isBuy ? "Skenario Buy (Long)" : "Skenario Sell (Short)"}
+        </span>
+        {highlighted && (
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+              isBuy
+                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+            }`}
+          >
+            Prioritas
+          </span>
+        )}
+      </div>
+
+      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
+        <div>
+          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+            Zona Entry
+          </span>
+          <span className="font-mono font-semibold text-slate-900 dark:text-zinc-100">
+            {scenario.entry_zone}
+          </span>
+        </div>
+        <div>
+          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+            Stop Loss (SL)
+          </span>
+          <span className="font-mono font-semibold text-rose-600 dark:text-rose-400">
+            {scenario.stop_loss}
+          </span>
+        </div>
+        <div>
+          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+            Target TP1 / TP2
+          </span>
+          <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+            {scenario.take_profit_1} / {scenario.take_profit_2}
+          </span>
+        </div>
+        <div>
+          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+            Risk : Reward
+          </span>
+          <span className="font-mono font-semibold text-slate-800 dark:text-zinc-200">
+            {scenario.risk_reward}
+          </span>
+        </div>
+      </div>
+
+      <p className="mt-2 border-t border-slate-200/60 pt-1.5 text-[11px] leading-relaxed text-slate-600 dark:border-zinc-800/80 dark:text-zinc-300">
+        <strong className="text-slate-800 dark:text-zinc-100">Konfirmasi: </strong>
+        {scenario.confirmation}
+      </p>
+    </div>
+  );
+}
+
+function TradeSetupSection({
+  setup,
+  timeframeLabel,
+}: {
+  setup: TradeSetupAdvice;
+  timeframeLabel: string;
+}) {
+  return (
+    <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-300">
+          Skenario Entry Buy &amp; Sell ({timeframeLabel})
+        </h3>
+        <span
+          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+            BIAS_BADGE_STYLES[setup.bias]
+          }`}
+        >
+          {setup.bias}
+        </span>
+      </div>
+
+      <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
+        {setup.reason}
+      </p>
+
+      <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+        <SideScenarioCard
+          side="BUY"
+          scenario={setup.buy}
+          highlighted={setup.bias === "Prioritas Buy"}
+        />
+        <SideScenarioCard
+          side="SELL"
+          scenario={setup.sell}
+          highlighted={setup.bias === "Prioritas Sell"}
+        />
+      </div>
+
+      <p className="mt-2 text-[10px] leading-relaxed text-slate-500 dark:text-zinc-500">
+        Level di atas adalah simulasi teknikal berbasis ATR &amp; Support/Resistance
+        untuk riset, bukan saran finansial atau sinyal eksekusi pasti.
+      </p>
+    </div>
+  );
+}
+
 function AnalysisSkeleton() {
   return (
     <div className="mt-4 space-y-4">
@@ -735,6 +885,13 @@ export function AiAnalysisPanel({
             onJumpToGuide={handleJumpToGuide}
           />
 
+          {data.trade_setup && (
+            <TradeSetupSection
+              setup={data.trade_setup}
+              timeframeLabel={timeframe === "5m" ? "M5" : "1D"}
+            />
+          )}
+
           {/* Ringkasan */}
           <div className="mt-4">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
@@ -956,6 +1113,13 @@ export function AiAnalysisPanel({
                   {visionResult.short_term_outlook}
                 </p>
               </div>
+
+              {visionResult.trade_setup && (
+                <TradeSetupSection
+                  setup={visionResult.trade_setup}
+                  timeframeLabel="Chart Scan"
+                />
+              )}
             </div>
           )}
         </div>

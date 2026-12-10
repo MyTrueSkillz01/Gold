@@ -1,7 +1,11 @@
 import { GoogleGenAI, Type, type Schema } from "@google/genai";
 import { getMarketData, type MarketData } from "@/lib/market";
 import { getNewsData, type NewsData } from "@/lib/news";
-import type { TechnicalIndicators } from "@/lib/technicals";
+import type {
+  ComputedTradeSetup,
+  SetupBias,
+  TechnicalIndicators,
+} from "@/lib/technicals";
 
 export type AnalysisTimeframe = "5m" | "1d";
 
@@ -23,6 +27,22 @@ const ALLOWED_IMAGE_MIME_TYPES = new Set([
 export type Sentiment = "Bullish" | "Bearish" | "Netral";
 export type Confidence = "Tinggi" | "Sedang" | "Rendah";
 
+export interface TradePlanScenario {
+  entry_zone: string;
+  stop_loss: string;
+  take_profit_1: string;
+  take_profit_2: string;
+  risk_reward: string;
+  confirmation: string;
+}
+
+export interface TradeSetupAdvice {
+  bias: SetupBias;
+  reason: string;
+  buy: TradePlanScenario;
+  sell: TradePlanScenario;
+}
+
 export interface GoldAnalysis {
   sentiment: Sentiment;
   bullish_percent: number;
@@ -31,6 +51,7 @@ export interface GoldAnalysis {
   summary: string;
   key_drivers: string[];
   short_term_outlook: string;
+  trade_setup: TradeSetupAdvice;
   disclaimer: string;
 }
 
@@ -46,6 +67,7 @@ export interface ChartVisionAnalysis {
   resistance_zones: string[];
   summary: string;
   short_term_outlook: string;
+  trade_setup: TradeSetupAdvice;
   disclaimer: string;
 }
 
@@ -72,6 +94,11 @@ interface AnalyzeCacheEntry {
 
 const VALID_SENTIMENTS: readonly Sentiment[] = ["Bullish", "Bearish", "Netral"];
 const VALID_CONFIDENCES: readonly Confidence[] = ["Tinggi", "Sedang", "Rendah"];
+const VALID_SETUP_BIAS: readonly SetupBias[] = [
+  "Prioritas Buy",
+  "Prioritas Sell",
+  "Wait & See",
+];
 
 const SYSTEM_INSTRUCTION = [
   "Peran: Anda adalah analis pasar komoditas emas yang objektif, ringkas, dan berbasis data teknikal multi-timeframe serta fundamental.",
@@ -129,6 +156,35 @@ const ANALYSIS_RESPONSE_SCHEMA: Schema = {
       description:
         "Skenario pergerakan harga sesuai timeframe analisis berdasarkan indikator teknikal, level support/resistance, dan berita terbaru.",
     },
+    trade_setup_guidance: {
+      type: Type.OBJECT,
+      description:
+        "Rekomendasi prioritas skenario entry Buy dan Sell sebagai simulasi riset teknikal.",
+      properties: {
+        bias: {
+          type: Type.STRING,
+          enum: ["Prioritas Buy", "Prioritas Sell", "Wait & See"],
+          description:
+            "Arah skenario prioritas saat ini. Pilih Wait & See jika ADX < 20 (sideways) atau sinyal saling bertentangan.",
+        },
+        reason: {
+          type: Type.STRING,
+          description:
+            "Alasan singkat 1-2 kalimat mengapa skenario tersebut diprioritaskan atau mengapa perlu Wait & See.",
+        },
+        buy_confirmation: {
+          type: Type.STRING,
+          description:
+            "Syarat konfirmasi spesifik (candle/indikator) sebelum mempertimbangkan entry Buy di zona support/pullback.",
+        },
+        sell_confirmation: {
+          type: Type.STRING,
+          description:
+            "Syarat konfirmasi spesifik (candle/indikator) sebelum mempertimbangkan entry Sell di zona resistance/rally.",
+        },
+      },
+      required: ["bias", "reason", "buy_confirmation", "sell_confirmation"],
+    },
     disclaimer: {
       type: Type.STRING,
       description: DEFAULT_DISCLAIMER,
@@ -141,6 +197,7 @@ const ANALYSIS_RESPONSE_SCHEMA: Schema = {
     "summary",
     "key_drivers",
     "short_term_outlook",
+    "trade_setup_guidance",
     "disclaimer",
   ],
 };
@@ -196,6 +253,60 @@ const CHART_VISION_RESPONSE_SCHEMA: Schema = {
       description:
         "Skenario pergerakan harga jangka pendek berdasarkan chart beserta level konfirmasi/invalidasi.",
     },
+    trade_setup: {
+      type: Type.OBJECT,
+      description:
+        "Simulasi skenario posisi Buy dan Sell berdasarkan zona support/resistance pada gambar chart.",
+      properties: {
+        bias: {
+          type: Type.STRING,
+          enum: ["Prioritas Buy", "Prioritas Sell", "Wait & See"],
+        },
+        reason: {
+          type: Type.STRING,
+          description: "Alasan singkat prioritas skenario berdasarkan struktur chart.",
+        },
+        buy: {
+          type: Type.OBJECT,
+          properties: {
+            entry_zone: { type: Type.STRING },
+            stop_loss: { type: Type.STRING },
+            take_profit_1: { type: Type.STRING },
+            take_profit_2: { type: Type.STRING },
+            risk_reward: { type: Type.STRING },
+            confirmation: { type: Type.STRING },
+          },
+          required: [
+            "entry_zone",
+            "stop_loss",
+            "take_profit_1",
+            "take_profit_2",
+            "risk_reward",
+            "confirmation",
+          ],
+        },
+        sell: {
+          type: Type.OBJECT,
+          properties: {
+            entry_zone: { type: Type.STRING },
+            stop_loss: { type: Type.STRING },
+            take_profit_1: { type: Type.STRING },
+            take_profit_2: { type: Type.STRING },
+            risk_reward: { type: Type.STRING },
+            confirmation: { type: Type.STRING },
+          },
+          required: [
+            "entry_zone",
+            "stop_loss",
+            "take_profit_1",
+            "take_profit_2",
+            "risk_reward",
+            "confirmation",
+          ],
+        },
+      },
+      required: ["bias", "reason", "buy", "sell"],
+    },
     disclaimer: {
       type: Type.STRING,
       description: DEFAULT_DISCLAIMER,
@@ -212,6 +323,7 @@ const CHART_VISION_RESPONSE_SCHEMA: Schema = {
     "resistance_zones",
     "summary",
     "short_term_outlook",
+    "trade_setup",
     "disclaimer",
   ],
 };
@@ -282,6 +394,9 @@ function formatTechnicalBlock(
         ? t.resistanceLevels.map((lvl) => `$${lvl.toFixed(2)}`).join(", ")
         : "N/A"
     }`,
+    `  * Referensi Level Entry Terhitung (${t.tradeSetup.bias}):`,
+    `    - Buy Zone: $${t.tradeSetup.buy.entryLow.toFixed(2)} - $${t.tradeSetup.buy.entryHigh.toFixed(2)} | SL: $${t.tradeSetup.buy.stopLoss.toFixed(2)} | TP1: $${t.tradeSetup.buy.tp1.toFixed(2)} (${t.tradeSetup.buy.riskRewardTp1}) | TP2: $${t.tradeSetup.buy.tp2.toFixed(2)} (${t.tradeSetup.buy.riskRewardTp2})`,
+    `    - Sell Zone: $${t.tradeSetup.sell.entryLow.toFixed(2)} - $${t.tradeSetup.sell.entryHigh.toFixed(2)} | SL: $${t.tradeSetup.sell.stopLoss.toFixed(2)} | TP1: $${t.tradeSetup.sell.tp1.toFixed(2)} (${t.tradeSetup.sell.riskRewardTp1}) | TP2: $${t.tradeSetup.sell.tp2.toFixed(2)} (${t.tradeSetup.sell.riskRewardTp2})`,
   ];
 }
 
@@ -508,7 +623,127 @@ function parseJsonObject(rawText: string): Record<string, unknown> {
   return parsed as Record<string, unknown>;
 }
 
-function parseAndValidateAnalysis(rawText: string): GoldAnalysis {
+function normalizeSetupBias(
+  value: unknown,
+  fallback: SetupBias = "Wait & See"
+): SetupBias {
+  if (typeof value === "string") {
+    const matched = VALID_SETUP_BIAS.find(
+      (item) => item.toLowerCase() === value.trim().toLowerCase()
+    );
+    if (matched) return matched;
+  }
+  return fallback;
+}
+
+function buildTradeSetupFromComputed(
+  computed: ComputedTradeSetup | null,
+  guidanceRaw: unknown,
+  sentiment: Sentiment
+): TradeSetupAdvice {
+  const guidance =
+    guidanceRaw && typeof guidanceRaw === "object" && !Array.isArray(guidanceRaw)
+      ? (guidanceRaw as Record<string, unknown>)
+      : {};
+
+  const defaultBias: SetupBias =
+    computed?.bias ??
+    (sentiment === "Bullish"
+      ? "Prioritas Buy"
+      : sentiment === "Bearish"
+        ? "Prioritas Sell"
+        : "Wait & See");
+  const bias = normalizeSetupBias(guidance.bias, defaultBias);
+
+  const reason =
+    typeof guidance.reason === "string" && guidance.reason.trim()
+      ? guidance.reason.trim()
+      : bias === "Prioritas Buy"
+        ? "Struktur tren dan momentum jangka pendek mendukung peluang buy saat pullback."
+        : bias === "Prioritas Sell"
+          ? "Tekanan jual dan posisi harga di bawah rata-rata dinamis mendukung peluang sell saat rally."
+          : "Sinyal indikator belum seragam atau pasar sedang sideways; tunggu konfirmasi breakout/pantulan.";
+
+  const buyConfirmation =
+    typeof guidance.buy_confirmation === "string" &&
+    guidance.buy_confirmation.trim()
+      ? guidance.buy_confirmation.trim()
+      : computed?.buy.defaultConfirmation ??
+        "Tunggu candle konfirmasi bullish di area support dengan volume stabil.";
+
+  const sellConfirmation =
+    typeof guidance.sell_confirmation === "string" &&
+    guidance.sell_confirmation.trim()
+      ? guidance.sell_confirmation.trim()
+      : computed?.sell.defaultConfirmation ??
+        "Tunggu penolakan bearish di area resistance sebelum masuk posisi sell.";
+
+  if (!computed) {
+    const fallbackScenario: TradePlanScenario = {
+      entry_zone: "Menunggu data harga",
+      stop_loss: "N/A",
+      take_profit_1: "N/A",
+      take_profit_2: "N/A",
+      risk_reward: "1 : 1.5",
+      confirmation: buyConfirmation,
+    };
+    return {
+      bias: "Wait & See",
+      reason,
+      buy: fallbackScenario,
+      sell: { ...fallbackScenario, confirmation: sellConfirmation },
+    };
+  }
+
+  return {
+    bias,
+    reason,
+    buy: {
+      entry_zone: `$${computed.buy.entryLow.toFixed(2)} – $${computed.buy.entryHigh.toFixed(2)}`,
+      stop_loss: `$${computed.buy.stopLoss.toFixed(2)}`,
+      take_profit_1: `$${computed.buy.tp1.toFixed(2)}`,
+      take_profit_2: `$${computed.buy.tp2.toFixed(2)}`,
+      risk_reward: `${computed.buy.riskRewardTp1} / ${computed.buy.riskRewardTp2}`,
+      confirmation: buyConfirmation,
+    },
+    sell: {
+      entry_zone: `$${computed.sell.entryLow.toFixed(2)} – $${computed.sell.entryHigh.toFixed(2)}`,
+      stop_loss: `$${computed.sell.stopLoss.toFixed(2)}`,
+      take_profit_1: `$${computed.sell.tp1.toFixed(2)}`,
+      take_profit_2: `$${computed.sell.tp2.toFixed(2)}`,
+      risk_reward: `${computed.sell.riskRewardTp1} / ${computed.sell.riskRewardTp2}`,
+      confirmation: sellConfirmation,
+    },
+  };
+}
+
+function normalizeVisionSideScenario(
+  raw: unknown,
+  fallbackConfirm: string
+): TradePlanScenario {
+  const obj =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  const str = (key: string, fb: string) =>
+    typeof obj[key] === "string" && (obj[key] as string).trim()
+      ? (obj[key] as string).trim()
+      : fb;
+
+  return {
+    entry_zone: str("entry_zone", "Area S/R terdekat"),
+    stop_loss: str("stop_loss", "Di luar area invalidasi"),
+    take_profit_1: str("take_profit_1", "Target struktur terdekat"),
+    take_profit_2: str("take_profit_2", "Target struktur lanjutan"),
+    risk_reward: str("risk_reward", "1 : 1.5 / 1 : 2.5"),
+    confirmation: str("confirmation", fallbackConfirm),
+  };
+}
+
+function parseAndValidateAnalysis(
+  rawText: string,
+  computedSetup: ComputedTradeSetup | null
+): GoldAnalysis {
   const obj = parseJsonObject(rawText);
   const sentiment = normalizeSentiment(obj.sentiment);
   const confidence = normalizeConfidence(obj.confidence);
@@ -535,6 +770,12 @@ function parseAndValidateAnalysis(rawText: string): GoldAnalysis {
     throw new Error("Field 'short_term_outlook' kosong pada respons Gemini.");
   }
 
+  const tradeSetup = buildTradeSetupFromComputed(
+    computedSetup,
+    obj.trade_setup_guidance,
+    sentiment
+  );
+
   const disclaimer =
     typeof obj.disclaimer === "string" && obj.disclaimer.trim()
       ? obj.disclaimer.trim()
@@ -548,6 +789,7 @@ function parseAndValidateAnalysis(rawText: string): GoldAnalysis {
     summary,
     key_drivers: keyDrivers,
     short_term_outlook: shortTermOutlook,
+    trade_setup: tradeSetup,
     disclaimer,
   };
 }
@@ -595,6 +837,34 @@ function parseAndValidateChartVision(rawText: string): ChartVisionAnalysis {
     );
   }
 
+  const rawTradeSetup =
+    obj.trade_setup &&
+    typeof obj.trade_setup === "object" &&
+    !Array.isArray(obj.trade_setup)
+      ? (obj.trade_setup as Record<string, unknown>)
+      : {};
+  const fallbackBias: SetupBias =
+    sentiment === "Bullish"
+      ? "Prioritas Buy"
+      : sentiment === "Bearish"
+        ? "Prioritas Sell"
+        : "Wait & See";
+  const tradeSetup: TradeSetupAdvice = {
+    bias: normalizeSetupBias(rawTradeSetup.bias, fallbackBias),
+    reason:
+      typeof rawTradeSetup.reason === "string" && rawTradeSetup.reason.trim()
+        ? rawTradeSetup.reason.trim()
+        : "Berdasarkan pembacaan struktur harga dan zona support/resistance pada chart.",
+    buy: normalizeVisionSideScenario(
+      rawTradeSetup.buy,
+      "Tunggu konfirmasi pantulan bullish pada zona support."
+    ),
+    sell: normalizeVisionSideScenario(
+      rawTradeSetup.sell,
+      "Tunggu konfirmasi penolakan bearish pada zona resistance."
+    ),
+  };
+
   const disclaimer =
     typeof obj.disclaimer === "string" && obj.disclaimer.trim()
       ? obj.disclaimer.trim()
@@ -612,6 +882,7 @@ function parseAndValidateChartVision(rawText: string): ChartVisionAnalysis {
     resistance_zones: resistanceZones,
     summary,
     short_term_outlook: shortTermOutlook,
+    trade_setup: tradeSetup,
     disclaimer,
   };
 }
@@ -697,7 +968,16 @@ async function generateFreshAnalysis(options: {
     },
   });
 
-  const analysis = parseAndValidateAnalysis(response.text ?? "");
+  const computedSetup: ComputedTradeSetup | null = market
+    ? options.timeframe === "5m" && market.intradayM5
+      ? market.intradayM5.technicals.tradeSetup
+      : market.technicals.tradeSetup
+    : null;
+
+  const analysis = parseAndValidateAnalysis(
+    response.text ?? "",
+    computedSetup
+  );
 
   return {
     analysis,
