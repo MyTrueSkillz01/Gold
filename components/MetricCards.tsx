@@ -95,10 +95,12 @@ export function MetricCards({
       ? ((data.currentPriceUSD - data.latestMa7USD) / data.latestMa7USD) * 100
       : null;
 
+  const isSpot = data.priceBasis !== "futures";
+
   return (
     <section aria-label="Ringkasan Metrik Utama" className="space-y-3">
       {error && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/80 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-2.5 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>Gagal memperbarui metrik pasar: {error}</span>
@@ -106,37 +108,45 @@ export function MetricCards({
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-white px-2.5 py-1 font-medium text-rose-800 transition hover:bg-rose-100 dark:border-rose-800 dark:bg-zinc-900 dark:text-rose-200 dark:hover:bg-rose-950/60"
+            className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-white px-3 py-1 text-xs font-medium text-rose-800 transition hover:bg-rose-100 dark:border-rose-800 dark:bg-zinc-900 dark:text-rose-200 dark:hover:bg-rose-950/60"
           >
-            <RefreshCw className="h-3 w-3" />
+            <RefreshCw className="h-3.5 w-3.5" />
             Coba Lagi
           </button>
         </div>
       )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {/* Kartu 1: Harga Emas Global */}
-        <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition hover:border-amber-300/80 dark:border-zinc-800 dark:bg-zinc-900/90 dark:hover:border-amber-500/40">
+        {/* Kartu 1: Harga Emas Spot / Global */}
+        <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition hover:border-amber-300/80 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900/90 dark:hover:border-amber-500/40">
           <div className="flex items-center justify-between gap-2">
-            <div>
-              <span className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                Harga Emas Global (GC=F)
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 sm:text-sm dark:text-zinc-400">
+                {isSpot
+                  ? "Harga Emas Spot (XAU/USD)"
+                  : "Harga Emas Global (GC=F)"}
               </span>
+              {isSpot && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  Spot Live
+                </span>
+              )}
             </div>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
-              <DollarSign className="h-4 w-4" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
+              <DollarSign className="h-5 w-5" />
             </div>
           </div>
 
           <div className="mt-3 flex flex-wrap items-baseline gap-2">
-            <p className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-zinc-50">
+            <p className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-zinc-50">
               {formatUSD(data.currentPriceUSD)}
             </p>
-            <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+            <span className="text-sm font-medium text-slate-500 dark:text-zinc-400">
               / troy oz
             </span>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
                 isPositive
@@ -159,60 +169,66 @@ export function MetricCards({
             <span className="text-slate-500 dark:text-zinc-400">
               Penutupan lalu: {formatUSD(data.previousCloseUSD)}
             </span>
+            {isSpot && data.futuresPriceUSD && (
+              <span className="text-slate-400 dark:text-zinc-500">
+                &bull; GC=F Futures: {formatUSD(data.futuresPriceUSD)}
+              </span>
+            )}
           </div>
         </article>
 
         {/* Kartu 2: Estimasi Harga Emas IDR/gram */}
-        <article className="flex flex-col justify-between rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/70 via-white to-white p-5 shadow-xs transition hover:border-amber-400/80 dark:border-amber-500/25 dark:from-amber-950/25 dark:via-zinc-900 dark:to-zinc-900 dark:hover:border-amber-500/50">
+        <article className="flex flex-col justify-between rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50/70 via-white to-white p-5 shadow-xs transition hover:border-amber-400/80 sm:p-6 dark:border-amber-500/25 dark:from-amber-950/25 dark:via-zinc-900 dark:to-zinc-900 dark:hover:border-amber-500/50">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium uppercase tracking-wider text-amber-800/80 dark:text-amber-300/80">
+            <span className="text-xs font-semibold uppercase tracking-wider text-amber-800/80 sm:text-sm dark:text-amber-300/80">
               Estimasi Emas (IDR / gram)
             </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
-              <Coins className="h-4 w-4" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+              <Coins className="h-5 w-5" />
             </div>
           </div>
 
           <div className="mt-3 flex flex-wrap items-baseline gap-2">
-            <p className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-zinc-50">
+            <p className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-zinc-50">
               {formatIDR(data.estimatedIdrPerGram)}
             </p>
-            <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+            <span className="text-sm font-medium text-slate-500 dark:text-zinc-400">
               / gram
             </span>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-zinc-400">
+          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 sm:text-sm dark:text-zinc-400">
             <span className="font-medium text-amber-800 dark:text-amber-300">
               Estimasi harga spot global dalam IDR
             </span>
             <span className="whitespace-nowrap text-slate-500 dark:text-zinc-400">
-              &bull; Rumus: (GC=F / 31,1035) &times; USD/IDR
+              &bull; Rumus: ({isSpot ? "XAU/USD Spot" : "GC=F"} / 31,1035) &times;
+              USD/IDR
             </span>
           </div>
         </article>
 
         {/* Kartu 3: Kurs USD/IDR & Posisi MA7 */}
-        <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition hover:border-sky-300/80 dark:border-zinc-800 dark:bg-zinc-900/90 dark:hover:border-sky-500/40">
+        <article className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition hover:border-sky-300/80 sm:p-6 dark:border-zinc-800 dark:bg-zinc-900/90 dark:hover:border-sky-500/40">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 sm:text-sm dark:text-zinc-400">
               Kurs USD/IDR &amp; MA7
             </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400">
-              <TrendingUp className="h-4 w-4" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400">
+              <TrendingUp className="h-5 w-5" />
             </div>
           </div>
 
           <div className="mt-3 flex flex-wrap items-baseline gap-2">
-            <p className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-zinc-50">
+            <p className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-zinc-50">
               {formatIDR(data.usdToIdr)}
             </p>
-            <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+            <span className="text-sm font-medium text-slate-500 dark:text-zinc-400">
               / 1 USD (IDR=X)
             </span>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
             <span className="text-slate-600 dark:text-zinc-300">
               MA7:{" "}
               <strong className="font-semibold">
@@ -223,7 +239,7 @@ export function MetricCards({
             </span>
             {ma7DiffPercent !== null && (
               <span
-                className={`inline-flex items-center rounded-full px-2 py-0.5 font-semibold ${
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ${
                   ma7DiffPercent >= 0
                     ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
                     : "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"

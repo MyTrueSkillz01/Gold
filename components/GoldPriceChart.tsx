@@ -72,7 +72,7 @@ function CustomChartTooltip({ active, payload, mode }: CustomTooltipProps) {
   const unitLabel = mode === "USD" ? "/ oz" : "/ gram";
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white/95 px-3.5 py-2.5 text-xs shadow-lg backdrop-blur-xs dark:border-zinc-700 dark:bg-zinc-900/95">
+    <div className="rounded-xl border border-slate-200 bg-white/95 px-4 py-3 text-sm shadow-lg backdrop-blur-xs dark:border-zinc-700 dark:bg-zinc-900/95">
       <p className="font-semibold text-slate-900 dark:text-zinc-100">
         {point.label} ({point.date})
       </p>
@@ -227,8 +227,8 @@ export function GoldPriceChart({
         )}
 
         {/* Sub-kontrol & Ringkasan 30 hari */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs dark:bg-zinc-950/70">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3 text-sm dark:bg-zinc-950/70">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
             <span className="text-slate-500 dark:text-zinc-400">
               Low 30H:{" "}
               <strong className="font-semibold text-slate-800 dark:text-zinc-200">
@@ -270,12 +270,12 @@ export function GoldPriceChart({
             <div
               role="group"
               aria-label="Pilih mata uang grafik 30 hari"
-              className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-[11px] font-medium dark:border-zinc-800 dark:bg-zinc-900"
+              className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-medium sm:text-sm dark:border-zinc-800 dark:bg-zinc-900"
             >
               <button
                 type="button"
                 onClick={() => setMode("USD")}
-                className={`rounded-md px-2.5 py-1 transition ${
+                className={`rounded-md px-3 py-1 transition ${
                   mode === "USD"
                     ? "bg-amber-500/15 text-amber-700 dark:bg-zinc-800 dark:text-amber-300"
                     : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
@@ -286,7 +286,7 @@ export function GoldPriceChart({
               <button
                 type="button"
                 onClick={() => setMode("IDR")}
-                className={`rounded-md px-2.5 py-1 transition ${
+                className={`rounded-md px-3 py-1 transition ${
                   mode === "IDR"
                     ? "bg-amber-500/15 text-amber-700 dark:bg-zinc-800 dark:text-amber-300"
                     : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
@@ -298,7 +298,7 @@ export function GoldPriceChart({
           </div>
         </div>
 
-        <div className="relative mt-4 min-h-[340px] w-full min-w-0 flex-1 lg:min-h-[460px]">
+        <div className="relative mt-4 min-h-[380px] w-full min-w-0 flex-1 lg:min-h-[540px]">
           <div className="absolute inset-0">
             {isClient ? (
               <ResponsiveContainer
@@ -331,7 +331,7 @@ export function GoldPriceChart({
                   />
                   <XAxis
                     dataKey="label"
-                    tick={{ fontSize: 11, fill: "currentColor" }}
+                    tick={{ fontSize: 12, fill: "currentColor" }}
                     className="text-slate-500 dark:text-zinc-400"
                     tickLine={false}
                     axisLine={false}
@@ -339,8 +339,8 @@ export function GoldPriceChart({
                   />
                   <YAxis
                     domain={yDomain}
-                    width={mode === "USD" ? 64 : 84}
-                    tick={{ fontSize: 11, fill: "currentColor" }}
+                    width={mode === "USD" ? 68 : 88}
+                    tick={{ fontSize: 12, fill: "currentColor" }}
                     className="text-slate-500 dark:text-zinc-400"
                     tickLine={false}
                     axisLine={false}
@@ -391,7 +391,7 @@ export function GoldPriceChart({
   }
 
   return (
-    <section className="flex h-full flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900/90">
+    <section className="flex h-full flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900/90">
       {/* Header + Tab Switcher */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -401,13 +401,13 @@ export function GoldPriceChart({
             ) : (
               <LineChartIcon className="h-5 w-5 text-amber-500" />
             )}
-            <h2 className="text-base font-semibold text-slate-900 dark:text-zinc-50">
+            <h2 className="text-lg font-semibold text-slate-900 sm:text-xl dark:text-zinc-50">
               {activeTab === "LIVE"
                 ? "Live Chart Emas (TradingView)"
                 : "Tren Harga 30 Hari & MA7"}
             </h2>
           </div>
-          <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
+          <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
             {activeTab === "LIVE"
               ? tvSymbol === "OANDA:XAUUSD"
                 ? "XAU/USD Spot Real-Time (5m • VWAP, EMA, RSI • aktif 24/5 Senin–Jumat, WIB)"
@@ -415,7 +415,9 @@ export function GoldPriceChart({
               : data
                 ? `${data.history.length} hari perdagangan terakhir • ${
                     mode === "USD"
-                      ? "XAU / Gold Futures (USD per troy oz)"
+                      ? data.priceBasis === "futures"
+                        ? "XAU / Gold Futures (USD per troy oz)"
+                        : "XAU/USD Spot (USD per troy oz)"
                       : "Estimasi Spot Global dalam IDR per gram"
                   }`
                 : "Histori harga penutupan harian & Moving Average 7 hari"}
@@ -425,14 +427,14 @@ export function GoldPriceChart({
         <div
           role="tablist"
           aria-label="Mode tampilan grafik"
-          className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-xs font-medium dark:border-zinc-800 dark:bg-zinc-950"
+          className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-xs font-medium sm:text-sm dark:border-zinc-800 dark:bg-zinc-950"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "LIVE"}
             onClick={() => setActiveTab("LIVE")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 transition ${
               activeTab === "LIVE"
                 ? "bg-white text-slate-900 shadow-xs dark:bg-zinc-800 dark:text-amber-300"
                 : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
@@ -446,7 +448,7 @@ export function GoldPriceChart({
             role="tab"
             aria-selected={activeTab === "HISTORY_30D"}
             onClick={() => setActiveTab("HISTORY_30D")}
-            className={`rounded-lg px-3 py-1 transition ${
+            className={`rounded-lg px-3.5 py-1.5 transition ${
               activeTab === "HISTORY_30D"
                 ? "bg-white text-slate-900 shadow-xs dark:bg-zinc-800 dark:text-amber-300"
                 : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
@@ -466,12 +468,12 @@ export function GoldPriceChart({
           <div
             role="group"
             aria-label="Pilih simbol TradingView"
-            className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-medium dark:border-zinc-800 dark:bg-zinc-950"
+            className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-medium sm:text-sm dark:border-zinc-800 dark:bg-zinc-950"
           >
             <button
               type="button"
               onClick={() => setTvSymbol("OANDA:XAUUSD")}
-              className={`rounded-lg px-3 py-1 transition ${
+              className={`rounded-lg px-3.5 py-1.5 transition ${
                 tvSymbol === "OANDA:XAUUSD"
                   ? "bg-white text-slate-900 shadow-xs dark:bg-zinc-800 dark:text-amber-300"
                   : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
@@ -482,7 +484,7 @@ export function GoldPriceChart({
             <button
               type="button"
               onClick={() => setTvSymbol("BINANCE:PAXGUSDT")}
-              className={`rounded-lg px-3 py-1 transition ${
+              className={`rounded-lg px-3.5 py-1.5 transition ${
                 tvSymbol === "BINANCE:PAXGUSDT"
                   ? "bg-white text-slate-900 shadow-xs dark:bg-zinc-800 dark:text-amber-300"
                   : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
@@ -495,7 +497,7 @@ export function GoldPriceChart({
 
         <TradingViewChart symbol={tvSymbol} />
 
-        <p className="mt-2.5 text-[11px] leading-relaxed text-slate-500 dark:text-zinc-400">
+        <p className="mt-3 text-xs leading-relaxed text-slate-500 sm:text-sm dark:text-zinc-400">
           Chart live oleh TradingView (WIB). XAU/USD aktif 24/5
           (Senin–Jumat), PAXG/USDT mengikuti harga emas fisik dan aktif 24/7
           termasuk akhir pekan.

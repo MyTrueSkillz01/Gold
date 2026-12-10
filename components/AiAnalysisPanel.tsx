@@ -39,6 +39,8 @@ interface AiAnalysisPanelProps {
   technicals: TechnicalIndicators | null;
   intradayM5: IntradayM5Data | null;
   dxy: DxyQuote | null;
+  currentPriceUSD?: number | null;
+  priceBasis?: "spot" | "futures";
   timeframe: AnalysisTimeframe;
   onTimeframeChange: (tf: AnalysisTimeframe) => void;
   meta: ApiMeta;
@@ -100,23 +102,23 @@ function SentimentBadgeAndMeter({
       : `Sentimen: ${sentiment} (${sentimentPercent}%)`;
 
   return (
-    <div className="mt-4 space-y-2.5">
+    <div className="mt-4 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${sentimentStyle.badge}`}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold sm:text-sm ${sentimentStyle.badge}`}
         >
-          <SentimentIcon className="h-3.5 w-3.5" />
+          <SentimentIcon className="h-4 w-4" />
           {badgeText}
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-          <ShieldCheck className="h-3.5 w-3.5 text-sky-500" />
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-700 sm:text-sm dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+          <ShieldCheck className="h-4 w-4 text-sky-500" />
           Keyakinan: {confidence}
         </span>
       </div>
 
       {/* Sentiment Percentage Gauge Bar */}
-      <div className="rounded-xl border border-slate-200/70 bg-slate-50/80 p-2.5 dark:border-zinc-800 dark:bg-zinc-950/60">
-        <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold">
+      <div className="rounded-xl border border-slate-200/70 bg-slate-50/80 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+        <div className="mb-2 flex items-center justify-between text-xs font-semibold sm:text-sm">
           <span className="text-emerald-600 dark:text-emerald-400">
             Bullish {clampedBullish}%
           </span>
@@ -130,7 +132,7 @@ function SentimentBadgeAndMeter({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label="Persentase sentimen Bullish vs Bearish"
-          className="flex h-2 w-full overflow-hidden rounded-full bg-rose-500/80"
+          className="flex h-2.5 w-full overflow-hidden rounded-full bg-rose-500/80"
         >
           <div
             className="h-full bg-emerald-500 transition-all duration-300"
@@ -179,36 +181,36 @@ function TechnicalIndicatorsGrid({
   const isM5Mode = timeframe === "5m" && intradayM5 !== null;
 
   return (
-    <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+    <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 sm:p-4 dark:border-zinc-800 dark:bg-zinc-950/60">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 sm:text-sm dark:text-zinc-400">
             {isM5Mode ? "Indikator Swing M5" : "Indikator Harian (1D)"}
           </h3>
           <button
             type="button"
             onClick={onJumpToGuide}
-            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600 transition hover:border-amber-400 hover:text-amber-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:text-amber-300"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-amber-400 hover:text-amber-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:text-amber-300"
           >
-            <HelpCircle className="h-3 w-3" />
+            <HelpCircle className="h-3.5 w-3.5" />
             Penjelasan
           </button>
         </div>
 
-        <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+        <span className="text-xs font-medium text-amber-700 sm:text-sm dark:text-amber-300">
           {activeTech.candlestickPattern}
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 text-xs">
+      <div className="grid grid-cols-2 gap-2.5">
         {/* Chip 1: VWAP (M5) atau MA7/EMA50 (1D) */}
         {isM5Mode ? (
-          <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
-            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+          <div className="rounded-lg border border-slate-200/70 bg-white px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+            <span className="block text-xs font-medium text-slate-500 dark:text-zinc-400">
               VWAP Intraday
             </span>
             <span
-              className={`font-semibold ${
+              className={`mt-0.5 block text-sm font-bold sm:text-base ${
                 activeTech.vwapBias === "Di atas VWAP"
                   ? "text-emerald-600 dark:text-emerald-400"
                   : activeTech.vwapBias === "Di bawah VWAP"
@@ -218,31 +220,32 @@ function TechnicalIndicatorsGrid({
             >
               {activeTech.vwap !== null ? formatUSD(activeTech.vwap) : "N/A"}
             </span>
-            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+            <span className="mt-0.5 block text-xs text-slate-500 dark:text-zinc-400">
               {activeTech.vwapBias ?? "Menunggu data sesi"}
             </span>
           </div>
         ) : (
-          <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
-            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+          <div className="rounded-lg border border-slate-200/70 bg-white px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+            <span className="block text-xs font-medium text-slate-500 dark:text-zinc-400">
               MA7 / EMA50
             </span>
-            <span className="font-semibold text-slate-800 dark:text-zinc-100">
+            <span className="mt-0.5 block text-sm font-bold text-slate-800 sm:text-base dark:text-zinc-100">
               {activeTech.ma7 !== null ? formatUSD(activeTech.ma7) : "N/A"}
             </span>
-            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
-              EMA50: {activeTech.ema50 !== null ? formatUSD(activeTech.ema50) : "N/A"}
+            <span className="mt-0.5 block text-xs text-slate-500 dark:text-zinc-400">
+              EMA50:{" "}
+              {activeTech.ema50 !== null ? formatUSD(activeTech.ema50) : "N/A"}
             </span>
           </div>
         )}
 
         {/* Chip 2: EMA 9 / 21 / 50 */}
-        <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
-          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+        <div className="rounded-lg border border-slate-200/70 bg-white px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+          <span className="block text-xs font-medium text-slate-500 dark:text-zinc-400">
             EMA 9 / 21 {activeTech.ema50 !== null ? "/ 50" : ""}
           </span>
           <span
-            className={`font-semibold ${
+            className={`mt-0.5 block text-sm font-bold sm:text-base ${
               activeTech.emaCross === "Bullish"
                 ? "text-emerald-600 dark:text-emerald-400"
                 : activeTech.emaCross === "Bearish"
@@ -253,7 +256,7 @@ function TechnicalIndicatorsGrid({
             {activeTech.emaCross}{" "}
             {activeTech.ema9 !== null ? `($${activeTech.ema9.toFixed(0)})` : ""}
           </span>
-          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+          <span className="mt-0.5 block text-xs text-slate-500 dark:text-zinc-400">
             {activeTech.ema50 !== null
               ? `EMA50: ${formatUSD(activeTech.ema50)}`
               : "Filter tren dinamis"}
@@ -261,12 +264,12 @@ function TechnicalIndicatorsGrid({
         </div>
 
         {/* Chip 3: RSI (14) */}
-        <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
-          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+        <div className="rounded-lg border border-slate-200/70 bg-white px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+          <span className="block text-xs font-medium text-slate-500 dark:text-zinc-400">
             RSI (14)
           </span>
           <span
-            className={`font-semibold ${
+            className={`mt-0.5 block text-sm font-bold sm:text-base ${
               activeTech.rsiStatus === "Overbought"
                 ? "text-rose-600 dark:text-rose-400"
                 : activeTech.rsiStatus === "Oversold"
@@ -278,18 +281,18 @@ function TechnicalIndicatorsGrid({
               ? `${activeTech.rsi14} (${activeTech.rsiStatus})`
               : "N/A"}
           </span>
-          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+          <span className="mt-0.5 block text-xs text-slate-500 dark:text-zinc-400">
             {getRsiHint(activeTech.rsiStatus)}
           </span>
         </div>
 
         {/* Chip 4: ADX (14) */}
-        <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
-          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+        <div className="rounded-lg border border-slate-200/70 bg-white px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+          <span className="block text-xs font-medium text-slate-500 dark:text-zinc-400">
             ADX (14) Kekuatan Tren
           </span>
           <span
-            className={`font-semibold ${
+            className={`mt-0.5 block text-sm font-bold sm:text-base ${
               activeTech.adxStatus === "Tren Kuat"
                 ? "text-emerald-600 dark:text-emerald-400"
                 : activeTech.adxStatus === "Mulai Trending"
@@ -301,20 +304,20 @@ function TechnicalIndicatorsGrid({
               ? `${activeTech.adx14} (${activeTech.adxStatus})`
               : "N/A"}
           </span>
-          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+          <span className="mt-0.5 block text-xs text-slate-500 dark:text-zinc-400">
             {getAdxHint(activeTech.adxStatus)}
           </span>
         </div>
 
         {/* Chip 5: ATR (14) & Est. SL */}
-        <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
-          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+        <div className="rounded-lg border border-slate-200/70 bg-white px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+          <span className="block text-xs font-medium text-slate-500 dark:text-zinc-400">
             ATR (14) Volatilitas
           </span>
-          <span className="font-semibold text-slate-800 dark:text-zinc-100">
+          <span className="mt-0.5 block text-sm font-bold text-slate-800 sm:text-base dark:text-zinc-100">
             {activeTech.atr14 !== null ? `$${activeTech.atr14.toFixed(2)}` : "N/A"}
           </span>
-          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+          <span className="mt-0.5 block text-xs text-slate-500 dark:text-zinc-400">
             {activeTech.suggestedSlDistanceUSD !== null
               ? `Est. SL 1,5×: ±$${activeTech.suggestedSlDistanceUSD.toFixed(2)}`
               : "Mengukur rentang gerak"}
@@ -323,12 +326,12 @@ function TechnicalIndicatorsGrid({
 
         {/* Chip 6: DXY atau MACD */}
         {dxy ? (
-          <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
-            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+          <div className="rounded-lg border border-slate-200/70 bg-white px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+            <span className="block text-xs font-medium text-slate-500 dark:text-zinc-400">
               US Dollar Index (DXY)
             </span>
             <span
-              className={`font-semibold ${
+              className={`mt-0.5 block text-sm font-bold sm:text-base ${
                 dxy.changePercent < 0
                   ? "text-emerald-600 dark:text-emerald-400"
                   : dxy.changePercent > 0
@@ -338,7 +341,7 @@ function TechnicalIndicatorsGrid({
             >
               {dxy.price.toFixed(2)} ({formatSignedPercent(dxy.changePercent)})
             </span>
-            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+            <span className="mt-0.5 block text-xs text-slate-500 dark:text-zinc-400">
               {dxy.changePercent < 0
                 ? "Dolar melemah (dukung emas)"
                 : dxy.changePercent > 0
@@ -347,12 +350,12 @@ function TechnicalIndicatorsGrid({
             </span>
           </div>
         ) : (
-          <div className="rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
-            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+          <div className="rounded-lg border border-slate-200/70 bg-white px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+            <span className="block text-xs font-medium text-slate-500 dark:text-zinc-400">
               MACD (12,26,9)
             </span>
             <span
-              className={`font-semibold ${
+              className={`mt-0.5 block text-sm font-bold sm:text-base ${
                 activeTech.macd?.trend === "Bullish"
                   ? "text-emerald-600 dark:text-emerald-400"
                   : activeTech.macd?.trend === "Bearish"
@@ -364,21 +367,21 @@ function TechnicalIndicatorsGrid({
                 ? `${activeTech.macd.trend} (${activeTech.macd.histogram >= 0 ? "+" : ""}${activeTech.macd.histogram})`
                 : "N/A"}
             </span>
-            <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+            <span className="mt-0.5 block text-xs text-slate-500 dark:text-zinc-400">
               Momentum histogram
             </span>
           </div>
         )}
 
         {/* Chip 7: Support / Resistance */}
-        <div className="col-span-2 rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="flex flex-wrap items-center justify-between gap-1">
-            <span className="text-[10px] text-slate-500 dark:text-zinc-400">
+        <div className="col-span-2 rounded-lg border border-slate-200/70 bg-white px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">
               Support / Resistance {isM5Mode ? "M5" : "1D"}
             </span>
             {activeTech.macd && (
               <span
-                className={`text-[10px] font-medium ${
+                className={`text-xs font-medium ${
                   activeTech.macd.trend === "Bullish"
                     ? "text-emerald-600 dark:text-emerald-400"
                     : activeTech.macd.trend === "Bearish"
@@ -392,7 +395,7 @@ function TechnicalIndicatorsGrid({
               </span>
             )}
           </div>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 font-semibold">
+          <span className="mt-1 flex flex-wrap items-center gap-x-2 text-sm font-semibold sm:text-base">
             <span className="text-emerald-600 dark:text-emerald-400">
               S:{" "}
               {activeTech.supportLevels[0]
@@ -447,25 +450,25 @@ function SideScenarioCard({
       : "border-rose-200/70 bg-rose-50/35 dark:border-rose-500/20 dark:bg-rose-950/10";
 
   return (
-    <div className={`rounded-xl border p-3 text-xs ${cardBorder}`}>
+    <div className={`rounded-xl border p-4 ${cardBorder}`}>
       <div className="flex items-center justify-between gap-2">
         <span
-          className={`inline-flex items-center gap-1 font-bold uppercase tracking-wide ${
+          className={`inline-flex items-center gap-1.5 text-sm font-bold uppercase tracking-wide ${
             isBuy
               ? "text-emerald-700 dark:text-emerald-300"
               : "text-rose-700 dark:text-rose-300"
           }`}
         >
           {isBuy ? (
-            <TrendingUp className="h-3.5 w-3.5" />
+            <TrendingUp className="h-4 w-4" />
           ) : (
-            <TrendingDown className="h-3.5 w-3.5" />
+            <TrendingDown className="h-4 w-4" />
           )}
           {isBuy ? "Skenario Buy (Long)" : "Skenario Sell (Short)"}
         </span>
         {highlighted && (
           <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
               isBuy
                 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                 : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
@@ -476,43 +479,45 @@ function SideScenarioCard({
         )}
       </div>
 
-      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
+      <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5">
         <div>
-          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+          <span className="block text-xs font-medium text-slate-500 dark:text-zinc-400">
             Zona Entry
           </span>
-          <span className="font-mono font-semibold text-slate-900 dark:text-zinc-100">
+          <span className="font-mono text-sm font-bold text-slate-900 sm:text-base dark:text-zinc-100">
             {scenario.entry_zone}
           </span>
         </div>
         <div>
-          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+          <span className="block text-xs font-medium text-slate-500 dark:text-zinc-400">
             Stop Loss (SL)
           </span>
-          <span className="font-mono font-semibold text-rose-600 dark:text-rose-400">
+          <span className="font-mono text-sm font-bold text-rose-600 sm:text-base dark:text-rose-400">
             {scenario.stop_loss}
           </span>
         </div>
         <div>
-          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+          <span className="block text-xs font-medium text-slate-500 dark:text-zinc-400">
             Target TP1 / TP2
           </span>
-          <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+          <span className="font-mono text-sm font-bold text-emerald-600 sm:text-base dark:text-emerald-400">
             {scenario.take_profit_1} / {scenario.take_profit_2}
           </span>
         </div>
         <div>
-          <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+          <span className="block text-xs font-medium text-slate-500 dark:text-zinc-400">
             Risk : Reward
           </span>
-          <span className="font-mono font-semibold text-slate-800 dark:text-zinc-200">
+          <span className="font-mono text-sm font-bold text-slate-800 sm:text-base dark:text-zinc-200">
             {scenario.risk_reward}
           </span>
         </div>
       </div>
 
-      <p className="mt-2 border-t border-slate-200/60 pt-1.5 text-[11px] leading-relaxed text-slate-600 dark:border-zinc-800/80 dark:text-zinc-300">
-        <strong className="text-slate-800 dark:text-zinc-100">Konfirmasi: </strong>
+      <p className="mt-3 border-t border-slate-200/60 pt-2 text-xs leading-relaxed text-slate-600 sm:text-sm dark:border-zinc-800/80 dark:text-zinc-300">
+        <strong className="text-slate-800 dark:text-zinc-100">
+          Konfirmasi:{" "}
+        </strong>
         {scenario.confirmation}
       </p>
     </div>
@@ -522,18 +527,30 @@ function SideScenarioCard({
 function TradeSetupSection({
   setup,
   timeframeLabel,
+  currentPriceUSD,
+  priceBasis,
 }: {
   setup: TradeSetupAdvice;
   timeframeLabel: string;
+  currentPriceUSD?: number | null;
+  priceBasis?: "spot" | "futures";
 }) {
   return (
-    <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+    <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 sm:p-4 dark:border-zinc-800 dark:bg-zinc-950/60">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-zinc-300">
-          Skenario Entry Buy &amp; Sell ({timeframeLabel})
-        </h3>
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 sm:text-sm dark:text-zinc-200">
+            Skenario Entry Buy &amp; Sell ({timeframeLabel})
+          </h3>
+          {currentPriceUSD !== null && currentPriceUSD !== undefined && (
+            <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-xs font-semibold text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+              {priceBasis === "futures" ? "Acuan Futures:" : "Acuan Spot:"}{" "}
+              {formatUSD(currentPriceUSD)}
+            </span>
+          )}
+        </div>
         <span
-          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+          className={`rounded-full border px-3 py-1 text-xs font-semibold sm:text-sm ${
             BIAS_BADGE_STYLES[setup.bias]
           }`}
         >
@@ -541,11 +558,11 @@ function TradeSetupSection({
         </span>
       </div>
 
-      <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
+      <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-zinc-300">
         {setup.reason}
       </p>
 
-      <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
         <SideScenarioCard
           side="BUY"
           scenario={setup.buy}
@@ -558,7 +575,7 @@ function TradeSetupSection({
         />
       </div>
 
-      <p className="mt-2 text-[10px] leading-relaxed text-slate-500 dark:text-zinc-500">
+      <p className="mt-2.5 text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
         Level di atas adalah simulasi teknikal berbasis ATR &amp; Support/Resistance
         untuk riset, bukan saran finansial atau sinyal eksekusi pasti.
       </p>
@@ -651,6 +668,8 @@ export function AiAnalysisPanel({
   technicals,
   intradayM5,
   dxy,
+  currentPriceUSD,
+  priceBasis,
   timeframe,
   onTimeframeChange,
   meta,
@@ -759,12 +778,12 @@ export function AiAnalysisPanel({
         <div
           role="group"
           aria-label="Pilih timeframe analisis"
-          className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-[11px] font-medium dark:border-zinc-800 dark:bg-zinc-950"
+          className="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-xs font-medium sm:text-sm dark:border-zinc-800 dark:bg-zinc-950"
         >
           <button
             type="button"
             onClick={() => onTimeframeChange("5m")}
-            className={`rounded-md px-2.5 py-1 transition ${
+            className={`rounded-md px-3 py-1.5 transition ${
               timeframe === "5m"
                 ? "bg-white text-slate-900 shadow-xs dark:bg-zinc-800 dark:text-amber-300"
                 : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
@@ -775,7 +794,7 @@ export function AiAnalysisPanel({
           <button
             type="button"
             onClick={() => onTimeframeChange("1d")}
-            className={`rounded-md px-2.5 py-1 transition ${
+            className={`rounded-md px-3 py-1.5 transition ${
               timeframe === "1d"
                 ? "bg-white text-slate-900 shadow-xs dark:bg-zinc-800 dark:text-amber-300"
                 : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
@@ -785,7 +804,7 @@ export function AiAnalysisPanel({
           </button>
         </div>
 
-        <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+        <span className="text-xs text-slate-500 sm:text-sm dark:text-zinc-400">
           {timeframe === "5m"
             ? "Fokus: Intraday 5 menit"
             : "Fokus: Tren 1–7 hari"}
@@ -889,31 +908,33 @@ export function AiAnalysisPanel({
             <TradeSetupSection
               setup={data.trade_setup}
               timeframeLabel={timeframe === "5m" ? "M5" : "1D"}
+              currentPriceUSD={currentPriceUSD}
+              priceBasis={priceBasis}
             />
           )}
 
           {/* Ringkasan */}
-          <div className="mt-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <div className="mt-5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 sm:text-sm dark:text-zinc-400">
               Ringkasan Kondisi Pasar
             </h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-700 dark:text-zinc-200">
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-700 sm:text-base dark:text-zinc-200">
               {data.summary}
             </p>
           </div>
 
           {/* Pemicu Utama */}
-          <div className="mt-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <div className="mt-5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 sm:text-sm dark:text-zinc-400">
               Pemicu Utama
             </h3>
             <ul className="mt-2 space-y-2">
               {data.key_drivers.map((driver, idx) => (
                 <li
                   key={idx}
-                  className="flex items-start gap-2 text-sm leading-snug text-slate-700 dark:text-zinc-300"
+                  className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-700 sm:text-base dark:text-zinc-300"
                 >
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
                   <span>{driver}</span>
                 </li>
               ))}
@@ -921,21 +942,21 @@ export function AiAnalysisPanel({
           </div>
 
           {/* Prospek */}
-          <div className="mt-4 rounded-xl border border-amber-200/70 bg-amber-50/60 p-3.5 dark:border-amber-500/20 dark:bg-amber-950/20">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+          <div className="mt-5 rounded-xl border border-amber-200/70 bg-amber-50/60 p-4 dark:border-amber-500/20 dark:bg-amber-950/20">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-800 sm:text-sm dark:text-amber-300">
               {timeframe === "5m"
                 ? "Prospek Swing M5 (15 Menit – Beberapa Jam)"
                 : "Prospek Jangka Pendek (1–7 Hari)"}
             </h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-700 dark:text-zinc-200">
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-700 sm:text-base dark:text-zinc-200">
               {data.short_term_outlook}
             </p>
           </div>
         </div>
 
         {/* Disclaimer */}
-        <div className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-3 text-[11px] leading-relaxed text-slate-500 dark:border-zinc-800 dark:text-zinc-400">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-zinc-500" />
+        <div className="mt-5 flex items-start gap-2 border-t border-slate-100 pt-3.5 text-xs leading-relaxed text-slate-500 sm:text-sm dark:border-zinc-800 dark:text-zinc-400">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-400 dark:text-zinc-500" />
           <span>{data.disclaimer}</span>
         </div>
       </div>
@@ -1046,17 +1067,17 @@ export function AiAnalysisPanel({
                 confidence={visionResult.confidence}
               />
 
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-lg border border-slate-200/70 bg-slate-50 px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-950/60">
-                  <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+              <div className="grid grid-cols-2 gap-2.5 text-sm">
+                <div className="rounded-lg border border-slate-200/70 bg-slate-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950/60">
+                  <span className="block text-xs text-slate-500 dark:text-zinc-400">
                     Timeframe / Simbol
                   </span>
                   <span className="font-semibold text-slate-800 dark:text-zinc-100">
                     {visionResult.timeframe_detected}
                   </span>
                 </div>
-                <div className="rounded-lg border border-slate-200/70 bg-slate-50 px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-950/60">
-                  <span className="block text-[10px] text-slate-500 dark:text-zinc-400">
+                <div className="rounded-lg border border-slate-200/70 bg-slate-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950/60">
+                  <span className="block text-xs text-slate-500 dark:text-zinc-400">
                     Struktur Pasar
                   </span>
                   <span className="font-semibold text-slate-800 dark:text-zinc-100">
@@ -1065,17 +1086,17 @@ export function AiAnalysisPanel({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-lg border border-emerald-200/60 bg-emerald-50/50 px-2.5 py-2 dark:border-emerald-500/20 dark:bg-emerald-950/20">
-                  <span className="block text-[10px] font-semibold uppercase text-emerald-700 dark:text-emerald-300">
+              <div className="grid grid-cols-2 gap-2.5 text-sm">
+                <div className="rounded-lg border border-emerald-200/60 bg-emerald-50/50 px-3 py-2.5 dark:border-emerald-500/20 dark:bg-emerald-950/20">
+                  <span className="block text-xs font-semibold uppercase text-emerald-700 dark:text-emerald-300">
                     Zona Support
                   </span>
                   <p className="mt-0.5 text-slate-700 dark:text-zinc-200">
                     {visionResult.support_zones.join(", ")}
                   </p>
                 </div>
-                <div className="rounded-lg border border-rose-200/60 bg-rose-50/50 px-2.5 py-2 dark:border-rose-500/20 dark:bg-rose-950/20">
-                  <span className="block text-[10px] font-semibold uppercase text-rose-700 dark:text-rose-300">
+                <div className="rounded-lg border border-rose-200/60 bg-rose-50/50 px-3 py-2.5 dark:border-rose-500/20 dark:bg-rose-950/20">
+                  <span className="block text-xs font-semibold uppercase text-rose-700 dark:text-rose-300">
                     Zona Resistance
                   </span>
                   <p className="mt-0.5 text-slate-700 dark:text-zinc-200">
@@ -1085,31 +1106,31 @@ export function AiAnalysisPanel({
               </div>
 
               <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 sm:text-sm dark:text-zinc-400">
                   Pola &amp; Pembacaan Visual
                 </h3>
-                <ul className="mt-1.5 space-y-1">
+                <ul className="mt-1.5 space-y-1.5">
                   {visionResult.detected_patterns.map((pattern, idx) => (
                     <li
                       key={idx}
-                      className="flex items-start gap-2 text-xs text-slate-700 dark:text-zinc-300"
+                      className="flex items-start gap-2 text-sm text-slate-700 dark:text-zinc-300"
                     >
-                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
                       <span>{pattern}</span>
                     </li>
                   ))}
                 </ul>
               </div>
 
-              <p className="text-sm leading-relaxed text-slate-700 dark:text-zinc-200">
+              <p className="text-sm leading-relaxed text-slate-700 sm:text-base dark:text-zinc-200">
                 {visionResult.summary}
               </p>
 
-              <div className="rounded-xl border border-amber-200/70 bg-amber-50/60 p-3 dark:border-amber-500/20 dark:bg-amber-950/20">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+              <div className="rounded-xl border border-amber-200/70 bg-amber-50/60 p-3.5 dark:border-amber-500/20 dark:bg-amber-950/20">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-800 sm:text-sm dark:text-amber-300">
                   Skenario Jangka Pendek
                 </h3>
-                <p className="mt-1 text-xs leading-relaxed text-slate-700 dark:text-zinc-200">
+                <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-zinc-200">
                   {visionResult.short_term_outlook}
                 </p>
               </div>
@@ -1124,8 +1145,8 @@ export function AiAnalysisPanel({
           )}
         </div>
 
-        <div className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-3 text-[11px] leading-relaxed text-slate-500 dark:border-zinc-800 dark:text-zinc-400">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-zinc-500" />
+        <div className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-3.5 text-xs leading-relaxed text-slate-500 sm:text-sm dark:border-zinc-800 dark:text-zinc-400">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-400 dark:text-zinc-500" />
           <span>
             {visionResult?.disclaimer ??
               "Analisis ini dihasilkan oleh AI sebagai alat bantu riset, bukan saran finansial."}
@@ -1136,18 +1157,18 @@ export function AiAnalysisPanel({
   }
 
   return (
-    <section className="flex h-full flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900/90">
+    <section className="flex h-full flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900/90">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
-            <Sparkles className="h-4 w-4" />
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
+            <Sparkles className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-zinc-50">
+            <h2 className="text-lg font-semibold text-slate-900 sm:text-xl dark:text-zinc-50">
               Analisis Pasar AI
             </h2>
             {meta.model && (
-              <span className="font-mono text-[10px] text-slate-500 dark:text-zinc-400">
+              <span className="font-mono text-xs text-slate-500 dark:text-zinc-400">
                 {meta.model}
               </span>
             )}
@@ -1157,14 +1178,14 @@ export function AiAnalysisPanel({
         <div
           role="tablist"
           aria-label="Mode analisis AI"
-          className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-xs font-medium dark:border-zinc-800 dark:bg-zinc-950"
+          className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-xs font-medium sm:text-sm dark:border-zinc-800 dark:bg-zinc-950"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "AUTO"}
             onClick={() => setActiveTab("AUTO")}
-            className={`rounded-lg px-2.5 py-1 transition ${
+            className={`rounded-lg px-3 py-1.5 transition ${
               activeTab === "AUTO"
                 ? "bg-white text-slate-900 shadow-xs dark:bg-zinc-800 dark:text-amber-300"
                 : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
@@ -1177,13 +1198,13 @@ export function AiAnalysisPanel({
             role="tab"
             aria-selected={activeTab === "VISION"}
             onClick={() => setActiveTab("VISION")}
-            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
               activeTab === "VISION"
                 ? "bg-white text-slate-900 shadow-xs dark:bg-zinc-800 dark:text-amber-300"
                 : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
             }`}
           >
-            <Camera className="h-3 w-3" />
+            <Camera className="h-3.5 w-3.5" />
             Scan Chart
           </button>
         </div>

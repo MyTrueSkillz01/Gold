@@ -91,39 +91,39 @@ export function NewsListPanel({
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900/90">
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900/90">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <Newspaper className="h-5 w-5 text-amber-500" />
-          <h2 className="text-base font-semibold text-slate-900 dark:text-zinc-50">
+          <h2 className="text-lg font-semibold text-slate-900 sm:text-xl dark:text-zinc-50">
             Berita Emas &amp; Ekonomi Terbaru
           </h2>
         </div>
-        <span className="text-xs text-slate-500 dark:text-zinc-400">
+        <span className="text-xs text-slate-500 sm:text-sm dark:text-zinc-400">
           Menampilkan {items.length} berita global: Emas, The Fed &amp; Ekonomi AS
         </span>
       </div>
 
       {error && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/80 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/80 px-3 py-2 text-xs text-rose-800 sm:text-sm dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>Gagal memperbarui daftar berita: {error}</span>
           </div>
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-white px-2 py-0.5 font-medium text-rose-800 transition hover:bg-rose-100 dark:border-rose-800 dark:bg-zinc-900 dark:text-rose-200 dark:hover:bg-rose-950/60"
+            className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-white px-2.5 py-1 text-xs font-medium text-rose-800 transition hover:bg-rose-100 dark:border-rose-800 dark:bg-zinc-900 dark:text-rose-200 dark:hover:bg-rose-950/60"
           >
-            <RefreshCw className="h-3 w-3" />
+            <RefreshCw className="h-3.5 w-3.5" />
             Coba Lagi
           </button>
         </div>
       )}
 
       {meta.warning && (
-        <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-800 sm:text-sm dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{meta.warning}</span>
         </div>
       )}
@@ -143,7 +143,7 @@ export function NewsListPanel({
           </button>
         </div>
       ) : (
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {items.map((item) => {
             const showSnippet = shouldShowSnippet(item.title, item.snippet);
             const timeLabel =
@@ -155,27 +155,27 @@ export function NewsListPanel({
                 href={item.link}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 transition hover:border-amber-300 hover:bg-amber-50/30 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-amber-500/40 dark:hover:bg-zinc-900"
+                className="group flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 sm:p-5 transition hover:border-amber-300 hover:bg-amber-50/30 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-amber-500/40 dark:hover:bg-zinc-900"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
                     <span className="inline-flex max-w-[65%] truncate rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
                       {item.source}
                     </span>
                     {timeLabel && (
-                      <span className="shrink-0 text-[11px] text-slate-500 dark:text-zinc-400">
+                      <span className="shrink-0 text-xs text-slate-500 dark:text-zinc-400">
                         {timeLabel}
                       </span>
                     )}
                   </div>
 
-                  <h3 className="mt-2.5 flex items-start justify-between gap-2 text-sm font-semibold leading-snug text-slate-900 group-hover:text-amber-700 dark:text-zinc-100 dark:group-hover:text-amber-300">
+                  <h3 className="mt-3 flex items-start justify-between gap-2 text-base font-semibold leading-snug text-slate-900 group-hover:text-amber-700 dark:text-zinc-100 dark:group-hover:text-amber-300">
                     <span>{item.title}</span>
-                    <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400 transition group-hover:text-amber-600 dark:text-zinc-500 dark:group-hover:text-amber-400" />
+                    <ExternalLink className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:text-amber-600 dark:text-zinc-500 dark:group-hover:text-amber-400" />
                   </h3>
 
                   {showSnippet && (
-                    <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
+                    <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-600 dark:text-zinc-400">
                       {item.snippet}
                     </p>
                   )}

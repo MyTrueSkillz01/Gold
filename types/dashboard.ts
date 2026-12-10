@@ -97,6 +97,10 @@ export interface MarketData {
   usdToIdr: number;
   estimatedIdrPerGram: number;
   latestMa7USD: number | null;
+  priceBasis?: "spot" | "futures";
+  priceProvider?: string;
+  futuresPriceUSD?: number | null;
+  spotBasisUSD?: number | null;
   technicals?: TechnicalIndicators;
   intradayM5?: IntradayM5Data | null;
   dxy?: DxyQuote | null;
@@ -105,7 +109,7 @@ export interface MarketData {
   cached: boolean;
   stale: boolean;
   warning?: string;
-  source: "yahoo-finance2";
+  source: "spot+yahoo-finance2" | "yahoo-finance2";
 }
 
 export interface NewsItem {

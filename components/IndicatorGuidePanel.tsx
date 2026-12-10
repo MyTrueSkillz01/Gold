@@ -112,18 +112,18 @@ export function IndicatorGuidePanel() {
   return (
     <section
       id="panduan-indikator"
-      className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900/90"
+      className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:p-6 dark:border-zinc-800 dark:bg-zinc-900/90"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
-            <BookOpen className="h-4 w-4" />
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">
+            <BookOpen className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-zinc-50">
+            <h2 className="text-lg font-semibold text-slate-900 sm:text-xl dark:text-zinc-50">
               Panduan &amp; Penjelasan Indikator (Swing M5 &amp; Harian)
             </h2>
-            <p className="text-xs text-slate-500 dark:text-zinc-400">
+            <p className="text-xs text-slate-500 sm:text-sm dark:text-zinc-400">
               Cara membaca setiap indikator teknikal dan makro yang digunakan di
               dashboard ini
             </p>
@@ -134,17 +134,17 @@ export function IndicatorGuidePanel() {
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
           aria-expanded={expanded}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-amber-400 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 transition hover:border-amber-400 sm:text-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200"
         >
           {expanded ? (
             <>
               <span>Tutup Panduan</span>
-              <ChevronUp className="h-3.5 w-3.5" />
+              <ChevronUp className="h-4 w-4" />
             </>
           ) : (
             <>
               <span>Lihat Penjelasan</span>
-              <ChevronDown className="h-3.5 w-3.5" />
+              <ChevronDown className="h-4 w-4" />
             </>
           )}
         </button>
@@ -152,30 +152,30 @@ export function IndicatorGuidePanel() {
 
       {expanded && (
         <div className="mt-5 space-y-4">
-          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
             {INDICATORS.map((item) => {
               const Icon = item.icon;
               return (
                 <article
                   key={item.title}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-zinc-800 dark:bg-zinc-950/60"
+                  className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 sm:p-5 dark:border-zinc-800 dark:bg-zinc-950/60"
                 >
                   <div>
                     <div className="flex items-center gap-2">
                       <Icon className={`h-4 w-4 shrink-0 ${item.accentClass}`} />
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                      <h3 className="text-base font-semibold text-slate-900 dark:text-zinc-100">
                         {item.title}
                       </h3>
                     </div>
-                    <p className="mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                    <p className="mt-1 text-xs font-medium text-amber-700 sm:text-sm dark:text-amber-300">
                       {item.role}
                     </p>
-                    <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
+                    <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-zinc-400">
                       {item.description}
                     </p>
                   </div>
 
-                  <div className="mt-3 rounded-lg border border-slate-200/70 bg-white px-2.5 py-2 text-[11px] leading-relaxed text-slate-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                  <div className="mt-3.5 rounded-lg border border-slate-200/70 bg-white px-3 py-2.5 text-xs leading-relaxed text-slate-700 sm:text-sm dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
                     <span className="font-semibold text-slate-900 dark:text-zinc-100">
                       Cara baca:{" "}
                     </span>
@@ -186,11 +186,11 @@ export function IndicatorGuidePanel() {
             })}
           </div>
 
-          <div className="rounded-xl border border-amber-200/70 bg-amber-50/60 p-4 text-xs leading-relaxed text-slate-700 dark:border-amber-500/20 dark:bg-amber-950/20 dark:text-zinc-300">
+          <div className="rounded-xl border border-amber-200/70 bg-amber-50/60 p-4 sm:p-5 text-sm leading-relaxed text-slate-700 dark:border-amber-500/20 dark:bg-amber-950/20 dark:text-zinc-300">
             <p className="font-semibold text-amber-900 dark:text-amber-300">
               Alur Cepat Membaca Setup Swing 5 Menit (M5):
             </p>
-            <ol className="mt-1.5 list-inside list-decimal space-y-1">
+            <ol className="mt-2 list-inside list-decimal space-y-1.5">
               <li>
                 <strong>Cek Arah &amp; Makro:</strong> Pastikan posisi harga
                 terhadap <strong>VWAP</strong> &amp; <strong>EMA 50</strong>{" "}

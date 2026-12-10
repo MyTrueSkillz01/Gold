@@ -6,7 +6,7 @@ import {
 } from "@/lib/technicals";
 
 export const TROY_OUNCE_TO_GRAM = 31.1035;
-export const CACHE_TTL_MS = 3 * 60 * 1000; // 3 menit (optimal untuk swing M5 & tetap hemat kuota)
+export const CACHE_TTL_MS = 60 * 1000; // 1 menit agar harga Spot XAU/USD & level M5 tetap sinkron
 export const HISTORY_DAYS = 30;
 export const MA_WINDOW = 7;
 export const LOOKBACK_CALENDAR_DAYS = 120;
@@ -43,6 +43,10 @@ export interface MarketData {
   usdToIdr: number;
   estimatedIdrPerGram: number;
   latestMa7USD: number | null;
+  priceBasis: "spot" | "futures";
+  priceProvider: string;
+  futuresPriceUSD: number | null;
+  spotBasisUSD: number | null;
   technicals: TechnicalIndicators;
   intradayM5: IntradayM5Data | null;
   dxy: DxyQuote | null;
@@ -51,7 +55,7 @@ export interface MarketData {
   cached: boolean;
   stale: boolean;
   warning?: string;
-  source: "yahoo-finance2";
+  source: "spot+yahoo-finance2" | "yahoo-finance2";
 }
 
 type DailyBar = OhlcBar;
@@ -235,6 +239,102 @@ function resolvePreviousCloseUSD(
   return goldBars[0] ? roundTo(goldBars[0].close, 2) : currentPriceUSD;
 }
 
+interface SpotQuoteResult {
+  price: number;
+  provider: string;
+}
+
+async function fetchSwissquoteSpot(): Promise<SpotQuoteResult | null> {
+  const response = await fetch(
+    "https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD",
+    {
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+      headers: { "User-Agent": "Mozilla/5.0" },
+    }
+  );
+  if (!response.ok) return null;
+
+  const payload = (await response.json()) as Array<{
+    spreadProfilePrices?: Array<{
+      spreadProfile?: string;
+      bid?: number;
+      ask?: number;
+    }>;
+  }>;
+
+  if (!Array.isArray(payload) || payload.length === 0) return null;
+  const profiles = payload[0]?.spreadProfilePrices;
+  if (!Array.isArray(profiles) || profiles.length === 0) return null;
+
+  const chosen =
+    profiles.find((p) => p.spreadProfile === "prime") ??
+    profiles.find((p) => p.spreadProfile === "premium") ??
+    profiles[0];
+
+  if (!chosen || !isPositiveFinite(chosen.bid) || !isPositiveFinite(chosen.ask)) {
+    return null;
+  }
+
+  const mid = (chosen.bid + chosen.ask) / 2;
+  return {
+    price: roundTo(mid, 2),
+    provider: "Swissquote XAU/USD Spot",
+  };
+}
+
+async function fetchGoldApiSpot(): Promise<SpotQuoteResult | null> {
+  const response = await fetch("https://api.gold-api.com/price/XAU", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(5000),
+    headers: { "User-Agent": "Mozilla/5.0" },
+  });
+  if (!response.ok) return null;
+
+  const payload = (await response.json()) as { price?: unknown };
+  if (!isPositiveFinite(payload?.price)) return null;
+
+  return {
+    price: roundTo(payload.price, 2),
+    provider: "Gold-API XAU/USD Spot",
+  };
+}
+
+/**
+ * Fetches live Spot XAU/USD price using Swissquote BBO as primary and Gold-API as fallback.
+ */
+async function fetchLiveSpotXauUsd(): Promise<SpotQuoteResult | null> {
+  const [swissRes, goldApiRes] = await Promise.allSettled([
+    fetchSwissquoteSpot(),
+    fetchGoldApiSpot(),
+  ]);
+
+  if (swissRes.status === "fulfilled" && swissRes.value) {
+    return swissRes.value;
+  }
+  if (goldApiRes.status === "fulfilled" && goldApiRes.value) {
+    return goldApiRes.value;
+  }
+  return null;
+}
+
+/**
+ * Shifts OHLC bars by a constant USD offset to calibrate Futures candles to live Spot basis.
+ */
+function shiftOhlcBars(bars: OhlcBar[], offsetUSD: number): OhlcBar[] {
+  if (!Number.isFinite(offsetUSD) || Math.abs(offsetUSD) < 0.01) {
+    return bars;
+  }
+
+  return bars.map((bar) => ({
+    ...bar,
+    open: roundTo(Math.max(0.01, bar.open - offsetUSD), 2),
+    high: roundTo(Math.max(0.01, bar.high - offsetUSD), 2),
+    low: roundTo(Math.max(0.01, bar.low - offsetUSD), 2),
+    close: roundTo(Math.max(0.01, bar.close - offsetUSD), 2),
+  }));
+}
+
 function buildIntradayM5Data(
   m5Quotes: Array<{
     date: Date;
@@ -244,11 +344,23 @@ function buildIntradayM5Data(
     close: number | null;
     volume?: number | null;
   }>,
-  currentPriceUSD: number
+  currentPriceUSD: number,
+  isSpotMode: boolean
 ): IntradayM5Data | null {
-  const m5Bars = normalizeOhlcBars(m5Quotes, "timestamp");
+  let m5Bars = normalizeOhlcBars(m5Quotes, "timestamp");
   if (m5Bars.length < 15) {
     return null;
+  }
+
+  if (isSpotMode) {
+    const lastBarClose = m5Bars[m5Bars.length - 1].close;
+    const m5Offset = lastBarClose - currentPriceUSD;
+    if (
+      Number.isFinite(m5Offset) &&
+      Math.abs(m5Offset) <= lastBarClose * 0.05
+    ) {
+      m5Bars = shiftOhlcBars(m5Bars, m5Offset);
+    }
   }
 
   const latestDay = m5Bars[m5Bars.length - 1].date.slice(0, 10);
@@ -290,6 +402,7 @@ async function fetchFreshMarketData(): Promise<MarketData> {
     idrQuoteRes,
     goldM5ChartRes,
     dxyQuoteRes,
+    spotQuoteRes,
   ] = await Promise.allSettled([
     yahooFinance.chart("GC=F", { period1, period2, interval: "1d" }),
     yahooFinance.chart("IDR=X", { period1, period2, interval: "1d" }),
@@ -301,6 +414,7 @@ async function fetchFreshMarketData(): Promise<MarketData> {
       interval: "5m",
     }),
     yahooFinance.quote("DX-Y.NYB"),
+    fetchLiveSpotXauUsd(),
   ]);
 
   if (goldChartRes.status === "rejected") {
@@ -328,6 +442,8 @@ async function fetchFreshMarketData(): Promise<MarketData> {
     goldQuoteRes.status === "fulfilled" ? goldQuoteRes.value : null;
   const idrQuote =
     idrQuoteRes.status === "fulfilled" ? idrQuoteRes.value : null;
+  const spotQuote =
+    spotQuoteRes.status === "fulfilled" ? spotQuoteRes.value : null;
 
   const goldBars = normalizeOhlcBars(goldChart.quotes, "day");
   const idrBars = normalizeOhlcBars(idrChart.quotes, "day");
@@ -339,7 +455,7 @@ async function fetchFreshMarketData(): Promise<MarketData> {
     throw new Error("Data historis IDR=X dari Yahoo Finance kosong.");
   }
 
-  const rawCurrentPriceUSD = isPositiveFinite(goldQuote?.regularMarketPrice)
+  const rawFuturesPriceUSD = isPositiveFinite(goldQuote?.regularMarketPrice)
     ? goldQuote.regularMarketPrice
     : isPositiveFinite(goldChart.meta.regularMarketPrice)
       ? goldChart.meta.regularMarketPrice
@@ -351,39 +467,72 @@ async function fetchFreshMarketData(): Promise<MarketData> {
       ? idrChart.meta.regularMarketPrice
       : idrBars[idrBars.length - 1].close;
 
-  const currentPriceUSD = roundTo(rawCurrentPriceUSD, 2);
+  const futuresPriceUSD = roundTo(rawFuturesPriceUSD, 2);
   const usdToIdr = roundTo(rawUsdToIdr, 2);
+
+  const gcPreviousCloseUSD = resolvePreviousCloseUSD(
+    goldQuote?.regularMarketPreviousClose,
+    goldChart.meta.chartPreviousClose ?? goldChart.meta.previousClose,
+    goldBars,
+    futuresPriceUSD
+  );
+
+  const spotValid =
+    spotQuote !== null &&
+    Math.abs(futuresPriceUSD - spotQuote.price) <= futuresPriceUSD * 0.05;
+
+  const priceBasis: "spot" | "futures" = spotValid ? "spot" : "futures";
+  const priceProvider = spotValid
+    ? spotQuote.provider
+    : "Yahoo Finance GC=F";
+  const currentPriceUSD = spotValid
+    ? roundTo(spotQuote.price, 2)
+    : futuresPriceUSD;
+  const spotBasisUSD = spotValid
+    ? roundTo(futuresPriceUSD - currentPriceUSD, 2)
+    : null;
+  const previousCloseUSD =
+    spotValid && spotBasisUSD !== null
+      ? roundTo(Math.max(0.01, gcPreviousCloseUSD - spotBasisUSD), 2)
+      : gcPreviousCloseUSD;
+
+  const effectiveGoldBars =
+    spotValid && spotBasisUSD !== null
+      ? shiftOhlcBars(goldBars, spotBasisUSD)
+      : goldBars;
+
   const estimatedIdrPerGram = Math.round(
     (currentPriceUSD / TROY_OUNCE_TO_GRAM) * usdToIdr
   );
 
-  const previousCloseUSD = resolvePreviousCloseUSD(
-    goldQuote?.regularMarketPreviousClose,
-    goldChart.meta.chartPreviousClose ?? goldChart.meta.previousClose,
-    goldBars,
-    currentPriceUSD
-  );
-
   const dailyChangeUSD = roundTo(currentPriceUSD - previousCloseUSD, 2);
   const rawChangePercent =
-    typeof goldQuote?.regularMarketChangePercent === "number" &&
-    Number.isFinite(goldQuote.regularMarketChangePercent)
-      ? goldQuote.regularMarketChangePercent
-      : previousCloseUSD > 0
-        ? ((currentPriceUSD - previousCloseUSD) / previousCloseUSD) * 100
+    previousCloseUSD > 0
+      ? ((currentPriceUSD - previousCloseUSD) / previousCloseUSD) * 100
+      : typeof goldQuote?.regularMarketChangePercent === "number" &&
+          Number.isFinite(goldQuote.regularMarketChangePercent)
+        ? goldQuote.regularMarketChangePercent
         : 0;
   const dailyChangePercent = roundTo(rawChangePercent, 2);
 
-  const history = buildHistorySeries(goldBars, idrBars, usdToIdr);
+  const history = buildHistorySeries(effectiveGoldBars, idrBars, usdToIdr);
   const latestMa7USD =
     history.length > 0 ? history[history.length - 1].ma7 : null;
-  const technicals = computeTechnicalIndicators(goldBars, currentPriceUSD, {
-    includeVwap: false,
-  });
+  const technicals = computeTechnicalIndicators(
+    effectiveGoldBars,
+    currentPriceUSD,
+    {
+      includeVwap: false,
+    }
+  );
 
   const intradayM5 =
     goldM5ChartRes.status === "fulfilled"
-      ? buildIntradayM5Data(goldM5ChartRes.value.quotes, currentPriceUSD)
+      ? buildIntradayM5Data(
+          goldM5ChartRes.value.quotes,
+          currentPriceUSD,
+          spotValid
+        )
       : null;
 
   const dxyQuote =
@@ -407,6 +556,10 @@ async function fetchFreshMarketData(): Promise<MarketData> {
     usdToIdr,
     estimatedIdrPerGram,
     latestMa7USD,
+    priceBasis,
+    priceProvider,
+    futuresPriceUSD,
+    spotBasisUSD,
     technicals,
     intradayM5,
     dxy,
@@ -414,7 +567,7 @@ async function fetchFreshMarketData(): Promise<MarketData> {
     updatedAt: new Date().toISOString(),
     cached: false,
     stale: false,
-    source: "yahoo-finance2",
+    source: spotValid ? "spot+yahoo-finance2" : "yahoo-finance2",
   };
 }
 

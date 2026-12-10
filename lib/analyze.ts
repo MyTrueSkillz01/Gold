@@ -12,7 +12,7 @@ export type AnalysisTimeframe = "5m" | "1d";
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const GEMINI_MODEL =
   process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
-export const ANALYZE_M5_CACHE_TTL_MS = 5 * 60 * 1000; // 5 menit untuk M5 intraday
+export const ANALYZE_M5_CACHE_TTL_MS = 2 * 60 * 1000; // 2 menit untuk M5 intraday
 export const ANALYZE_1D_CACHE_TTL_MS = 30 * 60 * 1000; // 30 menit untuk 1D harian
 export const MAX_CHART_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB
 export const DEFAULT_DISCLAIMER =
@@ -415,11 +415,22 @@ function summarizeMarketForPrompt(
       ? (((market.currentPriceUSD - firstPrice) / firstPrice) * 100).toFixed(2)
       : "0.00";
 
+  const isSpot = market.priceBasis === "spot";
+  const priceLabel = isSpot
+    ? `- Harga Emas Spot Global (XAU/USD — ${market.priceProvider}): $${market.currentPriceUSD.toFixed(2)}/oz${
+        market.futuresPriceUSD
+          ? ` (Futures GC=F: $${market.futuresPriceUSD.toFixed(2)}/oz, selisih basis $${
+              market.spotBasisUSD?.toFixed(2) ?? "0.00"
+            })`
+          : ""
+      }`
+    : `- Harga Emas Global (GC=F): $${market.currentPriceUSD.toFixed(2)}/oz`;
+
   const lines: string[] = [
     `DATA PASAR & TEKNIKAL EMAS (Mode Timeframe: ${
       timeframe === "5m" ? "M5 INTRADAY SWING" : "1D HARIAN"
     }):`,
-    `- Harga Emas Global (GC=F): $${market.currentPriceUSD.toFixed(2)}/oz`,
+    priceLabel,
     `- Penutupan Sebelumnya: $${market.previousCloseUSD.toFixed(2)}/oz`,
     `- Perubahan Harian: ${market.dailyChangeUSD >= 0 ? "+" : ""}$${market.dailyChangeUSD.toFixed(2)} (${
       market.dailyChangePercent >= 0 ? "+" : ""
@@ -439,6 +450,9 @@ function summarizeMarketForPrompt(
     }${change30dPercent}%`,
   ];
 
+  const m5Label = isSpot ? "M5 Intraday (Spot XAU/USD 5m)" : "M5 Intraday (GC=F 5m)";
+  const dailyLabel = isSpot ? "Harian (Spot XAU/USD 1D)" : "Harian (GC=F 1D)";
+
   if (timeframe === "5m" && market.intradayM5) {
     lines.push(
       `- Sesi M5 (${market.intradayM5.barCount} bar, terakhir ${
@@ -448,10 +462,7 @@ function summarizeMarketForPrompt(
       } - Session High $${market.intradayM5.sessionHigh?.toFixed(2) ?? "N/A"}`
     );
     lines.push(
-      ...formatTechnicalBlock(
-        "M5 Intraday (GC=F 5m)",
-        market.intradayM5.technicals
-      )
+      ...formatTechnicalBlock(m5Label, market.intradayM5.technicals)
     );
     lines.push(
       `- Konteks Bias Harian (1D): MA7 $${
@@ -463,9 +474,7 @@ function summarizeMarketForPrompt(
       })`
     );
   } else {
-    lines.push(
-      ...formatTechnicalBlock("Harian (GC=F 1D)", market.technicals)
-    );
+    lines.push(...formatTechnicalBlock(dailyLabel, market.technicals));
     if (market.intradayM5) {
       lines.push(
         `- Konteks Intraday M5: VWAP $${

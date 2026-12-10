@@ -286,29 +286,29 @@ export function GoldDashboard() {
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
       {/* Header */}
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-zinc-950/85">
-        <div className="mx-auto flex w-full max-w-[1680px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8 xl:px-10">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-sm">
-              <Coins className="h-5 w-5" />
+        <div className="mx-auto flex w-full max-w-none flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8 2xl:px-10">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-sm">
+              <Coins className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg dark:text-zinc-50">
+              <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-zinc-50">
                 Gold Tracker &amp; AI Analyzer
               </h1>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
-                Pantauan XAU/USD, Swing M5, estimasi IDR/gram, berita, &amp;
+              <p className="text-xs text-slate-500 sm:text-sm dark:text-zinc-400">
+                Pantauan XAU/USD Spot, Swing M5, estimasi IDR/gram, berita, &amp;
                 sentimen AI
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-3">
             {lastUpdated && (
-              <div className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600 sm:inline-flex dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
-                <Clock className="h-3.5 w-3.5 text-amber-500" />
+              <div className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600 sm:inline-flex sm:text-sm dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+                <Clock className="h-4 w-4 text-amber-500" />
                 <span>Update: {formatDateTimeId(lastUpdated)}</span>
                 {marketData?.cached && (
-                  <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
+                  <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
                     CACHE
                   </span>
                 )}
@@ -321,10 +321,10 @@ export function GoldDashboard() {
               type="button"
               onClick={handleRefreshAll}
               disabled={isRefreshingAll}
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-amber-500 px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-amber-500 dark:text-zinc-950 dark:hover:bg-amber-400"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-amber-500 px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-amber-500 dark:text-zinc-950 dark:hover:bg-amber-400"
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 ${isRefreshingAll ? "animate-spin" : ""}`}
+                className={`h-4 w-4 ${isRefreshingAll ? "animate-spin" : ""}`}
               />
               <span>{isRefreshingAll ? "Memuat..." : "Refresh Data"}</span>
             </button>
@@ -333,9 +333,9 @@ export function GoldDashboard() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-[1680px] space-y-6 px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
+      <main className="mx-auto w-full max-w-none space-y-6 px-4 py-6 sm:px-6 lg:px-8 2xl:px-10">
         {marketData?.warning && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{marketData.warning}</span>
           </div>
@@ -351,7 +351,7 @@ export function GoldDashboard() {
 
         {/* Grafik Live / 30 Hari + Panel Analisis AI */}
         <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-7 xl:col-span-8">
+          <div className="lg:col-span-7 2xl:col-span-7">
             <GoldPriceChart
               data={marketData}
               loading={marketLoading}
@@ -359,12 +359,14 @@ export function GoldDashboard() {
               onRetry={() => triggerMarket(true)}
             />
           </div>
-          <div className="lg:col-span-5 xl:col-span-4">
+          <div className="lg:col-span-5 2xl:col-span-5">
             <AiAnalysisPanel
               data={analysis}
               technicals={marketData?.technicals ?? null}
               intradayM5={marketData?.intradayM5 ?? null}
               dxy={marketData?.dxy ?? null}
+              currentPriceUSD={marketData?.currentPriceUSD ?? null}
+              priceBasis={marketData?.priceBasis ?? "spot"}
               timeframe={analysisTimeframe}
               onTimeframeChange={handleTimeframeChange}
               meta={analysisMeta}
@@ -390,10 +392,11 @@ export function GoldDashboard() {
       </main>
 
       {/* Footer */}
-      <footer className="mx-auto w-full max-w-[1680px] px-4 pb-8 pt-2 text-center text-xs text-slate-500 sm:px-6 lg:px-8 xl:px-10 dark:text-zinc-500">
-        Sumber data: Yahoo Finance (GC=F, IDR=X, DXY), TradingView, Google News
-        RSS, dan Google Gemini API. Indikator teknikal &amp; analisis AI
-        merupakan alat bantu riset, bukan saran finansial.
+      <footer className="mx-auto w-full max-w-none px-4 pb-8 pt-2 text-center text-xs text-slate-500 sm:px-6 sm:text-sm lg:px-8 2xl:px-10 dark:text-zinc-500">
+        Sumber data: Spot XAU/USD (Swissquote/Gold-API), Yahoo Finance (GC=F,
+        IDR=X, DXY), TradingView, Google News RSS, dan Google Gemini API.
+        Indikator teknikal &amp; analisis AI merupakan alat bantu riset, bukan
+        saran finansial.
       </footer>
     </div>
   );

@@ -62,7 +62,7 @@ export function TradingViewChart({ symbol }: TradingViewChartProps) {
   }, [isClient, symbol, isDark]);
 
   return (
-    <div className="relative flex-1 min-h-[420px] w-full overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50 sm:min-h-[480px] lg:min-h-[580px] dark:border-zinc-800 dark:bg-zinc-950">
+    <div className="relative flex-1 min-h-[460px] w-full overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50 sm:min-h-[540px] lg:min-h-[680px] 2xl:min-h-[760px] dark:border-zinc-800 dark:bg-zinc-950">
       {isClient ? (
         <div
           ref={containerRef}
